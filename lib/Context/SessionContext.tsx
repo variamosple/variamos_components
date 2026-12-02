@@ -14,6 +14,7 @@ import type {
   singInResponse,
   UserRegistration,
 } from "../Model";
+import { forgetGuest } from "./guestId";
 import { forgetStoredSessionToken } from "./storedSessionToken";
 import { useSignIn } from "./useSignIn";
 import { publishNavigation, useWatchedSession } from "./useWatchedSession";
@@ -64,8 +65,9 @@ interface SessionContextType {
     registration: UserRegistration,
   ) => Promise<ResponseModel<unknown> | null>;
   /**
-   * Signs out. Resolves to false when the admin could not close the
-   * session: the user stays signed in, and the page can say so (ADM-N14).
+   * Signs out, and forgets the guest account kept by this browser.
+   * Resolves to false when the admin could not close the session: the user
+   * stays signed in, the guest is kept, and the page can say so (ADM-N14).
    */
   logout: () => Promise<boolean>;
 }
@@ -81,8 +83,14 @@ export interface SessionProviderProps {
   requestSignIn?: (
     request: Credentials,
   ) => Promise<ResponseModel<singInResponse>>;
+  /**
+   * POST /auth/guest/sign-in of the admin. It receives the guest kept by
+   * this browser and the secret the admin handed to it (`guestSecret` of
+   * the answer), both null for a new guest, and sends both (EV-146).
+   */
   requestSignInAsGuest?: (
     guestId?: string | null,
+    guestSecret?: string | null,
   ) => Promise<ResponseModel<singInResponse>>;
   /** POST /auth/sign-in/mfa of the admin, for verifySecondFactor. */
   requestSignInMfa?: (
@@ -149,6 +157,8 @@ export const SessionProvider: FC<SessionProviderProps> = ({
           return false;
         }
         forgetStoredSessionToken();
+        // The next person on this browser does not get this guest (CMP-16)
+        forgetGuest();
         publishNavigation(loginUrl);
 
         setTimeout(clearSession, 200);

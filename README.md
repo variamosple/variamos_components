@@ -62,6 +62,11 @@ Since 0.13.0 `SessionProvider` handles the second factor of the admin (EV-87). G
 
 Since 0.14.0 the bug report form reads its categories from the admin (EV-41): `GET /bugs/categories`, next to the bug route (`adminApiUrl` without its `/v1`). The route is public and is asked without the cookie, once, when the form first opens: no request is made while the form stays closed. The form opens at once with the fixed list of the library (the categories of the admin when this version was published) and keeps it when the admin answers with an error, an empty or badly formed list, or not within 3 s; it asks again at the next opening. When the list comes while the form is open, the text typed stays, and so does the category chosen while the list holds it; otherwise the form takes the first category of the list, so that it never sends one the admin refuses. Nothing changes for an application that already gives `adminApiUrl`. In local development, an admin whose CORS refuses the origin of the page leaves the fixed list.
 
+Since 0.15.0:
+
+- A guest comes back with a secret, not with its id alone (EV-155, CMP-16). The admin hands `guestSecret` with the guest (`POST /auth/guest/sign-in`, variamos_ms_admin with EV-146); the library keeps it in `localStorage` next to `guestId`, and `requestSignInAsGuest(guestId, guestSecret)` receives both, null for a new guest: send both in the body. An application that sends only `guestId` gets a new guest at each sign in. A guest kept by an older version has no secret yet: its id is sent alone, and the admin hands it a secret once.
+- `useSession().logout()` forgets the guest kept by the browser once the admin has closed the session: on a shared computer, the next guest gets an account of their own. A sign out that fails keeps it.
+
 ## Development
 
 Requires Node 26 (`.nvmrc`, `.mise.toml`). `npm install` sets up the Git hooks: Biome and cspell on the staged files before a commit, the conventional commit format, and typecheck, lint and tests before a push.

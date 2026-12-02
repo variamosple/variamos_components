@@ -169,15 +169,17 @@ describe("SessionProvider", () => {
     });
   });
 
-  it("keeps the guest id from one guest sign in to the next", async () => {
+  it("sends the kept guest and its secret, then keeps the new secret", async () => {
     const guest = userOf({ id: "guest-7", name: "Guest" });
-    const requestSignInAsGuest = vi.fn(() =>
-      Promise.resolve(
-        new ResponseModel<singInResponse>().withData({
-          id: "guest-7",
-          redirect: "",
-        }),
-      ),
+    const requestSignInAsGuest = vi.fn(
+      (_id?: string | null, _secret?: string | null) =>
+        Promise.resolve(
+          new ResponseModel<singInResponse>().withData({
+            id: "guest-7",
+            redirect: "",
+            guestSecret: "secret-7",
+          }),
+        ),
     );
     localStorage.setItem("guestId", "guest-7");
     render(
@@ -192,11 +194,130 @@ describe("SessionProvider", () => {
     );
     await screen.findByText("Guest");
 
+    // A guest kept before the secrets: the admin hands it one, once
+    await userEvent.click(screen.getByRole("button", { name: "Guest" }));
+    await waitFor(() =>
+      expect(requestSignInAsGuest).toHaveBeenCalledWith("guest-7", null),
+    );
+    await waitFor(() =>
+      expect(localStorage.getItem("guestSecret")).toBe("secret-7"),
+    );
+    expect(localStorage.getItem("guestId")).toBe("guest-7");
+
+    // The next time, the secret goes with the id: the same guest comes back
+    await userEvent.click(screen.getByRole("button", { name: "Guest" }));
+    await waitFor(() =>
+      expect(requestSignInAsGuest).toHaveBeenLastCalledWith(
+        "guest-7",
+        "secret-7",
+      ),
+    );
+  });
+
+  it("asks a new guest when the browser kept none", async () => {
+    const requestSignInAsGuest = vi.fn(() =>
+      Promise.resolve(
+        new ResponseModel<singInResponse>().withData({
+          id: "guest-8",
+          redirect: "",
+          guestSecret: "secret-8",
+        }),
+      ),
+    );
+    render(
+      <SessionProvider
+        loginUrl="/login"
+        getSessionInfo={sessionInfoOf(null)}
+        requestLogout={vi.fn()}
+        requestSignInAsGuest={requestSignInAsGuest}
+      >
+        <SessionView />
+      </SessionProvider>,
+    );
+    await screen.findByText("nobody");
+
     await userEvent.click(screen.getByRole("button", { name: "Guest" }));
 
     await waitFor(() =>
-      expect(requestSignInAsGuest).toHaveBeenCalledWith("guest-7"),
+      expect(requestSignInAsGuest).toHaveBeenCalledWith(null, null),
     );
+    await waitFor(() =>
+      expect(localStorage.getItem("guestId")).toBe("guest-8"),
+    );
+    expect(localStorage.getItem("guestSecret")).toBe("secret-8");
+  });
+
+  it("keeps the guest when the admin refuses the guest sign in", async () => {
+    localStorage.setItem("guestId", "guest-7");
+    localStorage.setItem("guestSecret", "secret-7");
+    const requestSignInAsGuest = vi.fn(() =>
+      Promise.resolve(
+        new ResponseModel<singInResponse>(undefined, 429, "Too many"),
+      ),
+    );
+    render(
+      <SessionProvider
+        loginUrl="/login"
+        getSessionInfo={sessionInfoOf(null)}
+        requestLogout={vi.fn()}
+        requestSignInAsGuest={requestSignInAsGuest}
+      >
+        <SessionView />
+      </SessionProvider>,
+    );
+    await screen.findByText("nobody");
+
+    await userEvent.click(screen.getByRole("button", { name: "Guest" }));
+
+    await waitFor(() =>
+      expect(requestSignInAsGuest).toHaveBeenCalledWith("guest-7", "secret-7"),
+    );
+    await screen.findByText("ready");
     expect(localStorage.getItem("guestId")).toBe("guest-7");
+    expect(localStorage.getItem("guestSecret")).toBe("secret-7");
+  });
+
+  it("forgets the guest of the browser on sign out (CMP-16)", async () => {
+    localStorage.setItem("guestId", "guest-7");
+    localStorage.setItem("guestSecret", "secret-7");
+    render(
+      <SessionProvider
+        loginUrl="/login"
+        getSessionInfo={sessionInfoOf(userOf({ id: "guest-7", name: "Guest" }))}
+        requestLogout={() => Promise.resolve(new ResponseModel<void>())}
+      >
+        <SessionView />
+      </SessionProvider>,
+    );
+    await screen.findByText("Guest");
+
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByText("sign out: true")).toBeInTheDocument();
+    expect(localStorage.getItem("guestId")).toBeNull();
+    expect(localStorage.getItem("guestSecret")).toBeNull();
+  });
+
+  it("keeps the guest when the sign out fails", async () => {
+    localStorage.setItem("guestId", "guest-7");
+    localStorage.setItem("guestSecret", "secret-7");
+    render(
+      <SessionProvider
+        loginUrl="/login"
+        getSessionInfo={sessionInfoOf(userOf({ id: "guest-7", name: "Guest" }))}
+        requestLogout={() =>
+          Promise.resolve(new ResponseModel<void>(undefined, 500, "Down"))
+        }
+      >
+        <SessionView />
+      </SessionProvider>,
+    );
+    await screen.findByText("Guest");
+
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(await screen.findByText("sign out: false")).toBeInTheDocument();
+    expect(localStorage.getItem("guestId")).toBe("guest-7");
+    expect(localStorage.getItem("guestSecret")).toBe("secret-7");
   });
 });

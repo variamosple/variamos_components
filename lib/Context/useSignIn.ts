@@ -4,7 +4,7 @@ import type {
   SessionInfoResponse,
   singInResponse,
 } from "../Model";
-import { keepGuestId, readGuestId } from "./guestId";
+import { keepGuest, readGuest } from "./guestId";
 import { readSessionAnswer, type SessionAnswer } from "./sessionAnswer";
 import { UNAVAILABLE_ANSWER } from "./useWatchedSession";
 
@@ -15,7 +15,14 @@ type SignInAnswer = Promise<ResponseModel<singInResponse>>;
 export interface SignInRequests {
   getSessionInfo: () => Promise<ResponseModel<SessionInfoResponse>>;
   requestSignIn?: (request: Credentials) => SignInAnswer;
-  requestSignInAsGuest?: (guestId?: string | null) => SignInAnswer;
+  /**
+   * POST /auth/guest/sign-in of the admin, with the guest kept by this
+   * browser and its secret: both null for a new guest (EV-146).
+   */
+  requestSignInAsGuest?: (
+    guestId?: string | null,
+    guestSecret?: string | null,
+  ) => SignInAnswer;
   requestSignInMfa?: (code: string, rememberDevice: boolean) => SignInAnswer;
 }
 
@@ -87,12 +94,16 @@ export function useSignIn(
     if (!requestSignInAsGuest) {
       throw new Error("requestSignInAsGuest is not defined.");
     }
+    // Without its secret, the admin gives a new guest (SEC-14)
+    const kept = readGuest();
     return loading(
-      requestSignInAsGuest(readGuestId()).then((response) => {
-        if (response?.errorCode) return response;
-        keepGuestId(response?.data?.id);
-        return completeSignIn(response);
-      }),
+      requestSignInAsGuest(kept?.id ?? null, kept?.secret ?? null).then(
+        (response) => {
+          if (response?.errorCode) return response;
+          keepGuest(response?.data?.id, response?.data?.guestSecret);
+          return completeSignIn(response);
+        },
+      ),
     );
   };
 
