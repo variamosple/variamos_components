@@ -65,6 +65,7 @@ Since 0.14.0 the bug report form reads its categories from the admin (EV-41): `G
 Since 0.15.0:
 
 - A guest comes back with a secret, not with its id alone (EV-155, CMP-16). The admin hands `guestSecret` with the guest (`POST /auth/guest/sign-in`, variamos_ms_admin with EV-146); the library keeps it in `localStorage` next to `guestId`, and `requestSignInAsGuest(guestId, guestSecret)` receives both, null for a new guest: send both in the body. An application that sends only `guestId` gets a new guest at each sign in. A guest kept by an older version has no secret yet: its id is sent alone, and the admin hands it a secret once.
+- The session ends on the 401 that session-info of the admin sends for an expired session or a closed account, whose `errorCode` is the text `"UNAUTHORIZED_ACCESS"` (TRV-79): the page goes to the sign-in page, or keeps its unsaved input as for a 401, instead of saying that the server cannot be reached. `"FORBIDDEN"` counts as 403. Nothing changes in the applications: their `getSessionInfo` already gives the body of the admin.
 - `useSession().logout()` forgets the guest kept by the browser once the admin has closed the session: on a shared computer, the next guest gets an account of their own. A sign out that fails keeps it.
 
 ## Development

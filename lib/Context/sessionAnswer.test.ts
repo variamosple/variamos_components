@@ -52,6 +52,31 @@ describe("readSessionAnswer", () => {
     ).toEqual({ kind: "signed-out" });
   });
 
+  // The body of variamos_ms_admin for an expired session or a closed
+  // account (sessionExpired of AuthSessionRoutes.ts), sent with a 401
+  it.each([
+    "Your session has expired, please log in again.",
+    "Session validation error",
+  ])("reads the 401 of session-info (%s) as signed out", (message) => {
+    const body = {
+      transactionId: "getSessionInfo",
+      errorCode: "UNAUTHORIZED_ACCESS",
+      message,
+    };
+    // As the PLE, the laboratory and the languages give it (the body), and
+    // as the admin interface does (copied on a ResponseModel)
+    expect(readSessionAnswer(body)).toEqual({ kind: "signed-out" });
+    expect(readSessionAnswer(Object.assign(new ResponseModel(), body))).toEqual(
+      { kind: "signed-out" },
+    );
+  });
+
+  it("reads the FORBIDDEN code of the admin as signed out", () => {
+    expect(
+      readSessionAnswer({ errorCode: "FORBIDDEN", message: "Forbidden" }),
+    ).toEqual({ kind: "signed-out" });
+  });
+
   it("reads a success without a user as signed out", () => {
     expect(readSessionAnswer({ data: { user: null } })).toEqual({
       kind: "signed-out",
@@ -65,6 +90,8 @@ describe("readSessionAnswer", () => {
     // The PLE and the Laboratory parse the axios code "ERR_NETWORK"
     ["an error code that is not a number", { errorCode: Number.NaN }],
     ["an error code given as text", { errorCode: "401" }],
+    ["another code of the admin", { errorCode: "SYSTEM_ERROR" }],
+    ["a code of the admin in lower case", { errorCode: "unauthorized_access" }],
     ["an error code of zero", { errorCode: 0 }],
   ])("reads %s as unavailable", (_case, result) => {
     expect(readSessionAnswer(result)).toEqual({ kind: "unavailable" });

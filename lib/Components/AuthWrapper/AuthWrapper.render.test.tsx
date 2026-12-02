@@ -5,8 +5,13 @@ import {
   routerOf,
   userOf,
 } from "../../../test/renderWithContexts";
+import { ResponseModel, type SessionInfoResponse } from "../../Model";
 import { ProtectedRoute } from "../ProtectedRoute";
-import { AuthWrapper, SERVER_UNREACHABLE_FIRST_LOAD } from "./index";
+import {
+  AuthWrapper,
+  SERVER_UNREACHABLE_FIRST_LOAD,
+  SERVER_UNREACHABLE_SIGNED_IN,
+} from "./index";
 
 describe("AuthWrapper", () => {
   afterEach(() => {
@@ -47,6 +52,43 @@ describe("AuthWrapper", () => {
     expect(router.navigate).not.toHaveBeenCalledWith(
       expect.stringContaining("reason="),
     );
+  });
+
+  it("sends to sign in when session-info answers the 401 of a closed account (TRV-79)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const router = routerOf();
+    // The body of variamos_ms_admin, as the admin interface reads it
+    const closed = Object.assign(new ResponseModel<SessionInfoResponse>(), {
+      transactionId: "getSessionInfo",
+      errorCode: "UNAUTHORIZED_ACCESS",
+      message: "Your session has expired, please log in again.",
+    });
+    const sessionInfo = vi
+      .fn<() => Promise<ResponseModel<SessionInfoResponse>>>()
+      .mockResolvedValueOnce(
+        new ResponseModel<SessionInfoResponse>().withData({ user: userOf() }),
+      )
+      .mockResolvedValue(closed);
+    renderWithContexts(
+      <AuthWrapper redirectPath="/login">
+        <p>Private page</p>
+      </AuthWrapper>,
+      { router, sessionInfo },
+    );
+    await screen.findByText("Private page");
+
+    // The next check of the session
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    await vi.waitFor(() =>
+      expect(router.navigate).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/login\?reason=session-expired&redirectTo=/),
+      ),
+    );
+    expect(screen.queryByText("Private page")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(SERVER_UNREACHABLE_SIGNED_IN),
+    ).not.toBeInTheDocument();
   });
 
   it("waits, without sending anywhere, when the admin does not answer", async () => {
