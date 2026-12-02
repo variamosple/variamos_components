@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   accessTokenUrl,
   createAccessTokenProvider,
+  lifetimeOf,
 } from "./notificationAccessToken";
 
 const okResponse = (token: string, expiresAt: string) =>
@@ -9,6 +10,32 @@ const okResponse = (token: string, expiresAt: string) =>
     ok: true,
     json: async () => ({ data: { token, expiresAt } }),
   }) as Response;
+
+const base64url = (value: unknown) =>
+  btoa(JSON.stringify(value))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
+/** A token as the admin signs it: iat and exp on its own clock, in seconds. */
+const jwtOf = (iat: number, exp: number, sub = "u-1") =>
+  `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url({ sub, iat, exp })}.signature`;
+
+describe("lifetimeOf", () => {
+  it("reads exp - iat of the token", () => {
+    expect(lifetimeOf(jwtOf(1_000, 1_900))).toBe(900_000);
+  });
+
+  it.each([
+    ["no payload", "abc"],
+    ["a payload that is not JSON", "a.not-json.c"],
+    ["no iat", `x.${base64url({ exp: 10 })}.y`],
+    ["exp as text", `x.${base64url({ iat: 1, exp: "10" })}.y`],
+    ["exp before iat", jwtOf(1_900, 1_000)],
+  ])("gives null for %s", (_label, token) => {
+    expect(lifetimeOf(token)).toBeNull();
+  });
+});
 
 describe("accessTokenUrl", () => {
   it.each([
@@ -91,6 +118,107 @@ describe("createAccessTokenProvider", () => {
     });
 
     await expect(provider.get()).resolves.toBeNull();
+  });
+
+  it.each([
+    ["10 minutes late", -10],
+    ["on time", 0],
+    ["20 minutes early", 20],
+  ])(
+    "counts the lifetime of the token on a clock %s (CMP-18)",
+    async (_label, offsetMinutes) => {
+      // The admin signs at 10:00 for 15 minutes; the browser reads its own
+      // clock, off by offsetMinutes
+      const serverStart = start / 1000;
+      let clock = start + offsetMinutes * 60_000;
+      const asked = clock;
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValueOnce(
+          okResponse(
+            jwtOf(serverStart, serverStart + 900),
+            "2026-10-17T10:15:00Z",
+          ),
+        )
+        .mockResolvedValueOnce(okResponse("tok-2", "2026-10-17T10:30:00Z"));
+      const provider = createAccessTokenProvider({
+        url,
+        fetchImpl,
+        now: () => clock,
+      });
+
+      await provider.get();
+      clock = asked + 14 * 60_000 - 1;
+      await provider.get();
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      clock = asked + 14 * 60_000;
+      await expect(provider.get()).resolves.toBe("tok-2");
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("renews a short token a quarter of its lifetime before its end", async () => {
+    let clock = start;
+    const iat = start / 1000;
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(okResponse(jwtOf(iat, iat + 120), "ignored"));
+    const provider = createAccessTokenProvider({
+      url,
+      fetchImpl,
+      now: () => clock,
+    });
+
+    await provider.get();
+    clock = start + 90_000 - 1;
+    await provider.get();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    clock = start + 90_000;
+    await provider.get();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses once, without keeping it, a token that looks expired already", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(okResponse("tok-1", "2026-10-17T09:00:00Z"));
+    const provider = createAccessTokenProvider({
+      url,
+      fetchImpl,
+      now: () => start,
+    });
+
+    await expect(provider.get()).resolves.toBe("tok-1");
+    await provider.get();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops the answer of a request made before clear() (CMP-01)", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const fetchImpl = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(okResponse("tok-b", "2026-10-17T10:15:00Z"));
+    const provider = createAccessTokenProvider({
+      url,
+      fetchImpl,
+      now: () => start,
+    });
+
+    const before = provider.get();
+    provider.clear();
+    const after = provider.get();
+    answer(okResponse("tok-a", "2026-10-17T10:15:00Z"));
+
+    await expect(before).resolves.toBeNull();
+    await expect(after).resolves.toBe("tok-b");
+    await expect(provider.get()).resolves.toBe("tok-b");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   it("asks again after clear()", async () => {

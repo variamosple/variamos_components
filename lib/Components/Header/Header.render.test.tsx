@@ -16,7 +16,12 @@ import { LOGOUT_FAILED } from "./signOut";
 
 // The notification provider opens a socket once signed in
 vi.mock("socket.io-client", () => ({
-  io: () => ({ on: vi.fn(), disconnect: vi.fn() }),
+  io: () => ({
+    active: true,
+    on: vi.fn(),
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+  }),
 }));
 
 // A form of the page that holds unsaved input

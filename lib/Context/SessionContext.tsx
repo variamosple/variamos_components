@@ -41,6 +41,12 @@ interface SessionContextType {
    */
   isSessionClosed: boolean;
   /**
+   * Another account was signed in on this browser (in another tab) while
+   * the page shows the previous one: the page keeps it, read only, until it
+   * is reloaded; the same account signed in again goes on (CMP-02).
+   */
+  isAccountChanged: boolean;
+  /**
    * Checks the session now. Call it when a service refuses a request with
    * 401: an expired session is renewed, an ended one is said.
    */
@@ -121,9 +127,9 @@ export const SessionProvider: FC<SessionProviderProps> = ({
   children,
 }) => {
   const isPageActive = usePageVisibility();
-  // isServerUnreachable, isReadOnly, isSessionClosed and checkSession go to
-  // the page as they are
-  const { user, isLoading, setIsLoading, applyAnswer, clearSession, ...state } =
+  // isServerUnreachable, isReadOnly, isSessionClosed, isAccountChanged and
+  // checkSession go to the page as they are
+  const { user, isLoading, setIsLoading, applySignIn, clearSession, ...state } =
     useWatchedSession(getSessionInfo, isPageActive, sessionLifetimeMs);
   const isAuthenticated = user !== null;
 
@@ -135,7 +141,7 @@ export const SessionProvider: FC<SessionProviderProps> = ({
 
   const { signIn, verifySecondFactor, signInAsGuest } = useSignIn(
     { getSessionInfo, requestSignIn, requestSignInAsGuest, requestSignInMfa },
-    { applyAnswer, setIsLoading },
+    { applySignIn, setIsLoading },
   );
 
   const signUp = (registration: UserRegistration) => {

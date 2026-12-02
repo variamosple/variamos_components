@@ -27,7 +27,8 @@ export interface SignInRequests {
 }
 
 interface SessionState {
-  applyAnswer: (answer: SessionAnswer) => void;
+  /** Takes the answer after a sign-in, whatever account it gives. */
+  applySignIn: (answer: SessionAnswer) => void;
   setIsLoading: (isLoading: boolean) => void;
 }
 
@@ -39,14 +40,14 @@ export function useSignIn(
     requestSignInAsGuest,
     requestSignInMfa,
   }: SignInRequests,
-  { applyAnswer, setIsLoading }: SessionState,
+  { applySignIn, setIsLoading }: SessionState,
 ) {
   // After a sign in, the session is loaded; its error goes on the answer
   const completeSignIn = (response: ResponseModel<singInResponse>) =>
     getSessionInfo()
       .then((result) => {
         const answer = readSessionAnswer(result);
-        applyAnswer(answer);
+        applySignIn(answer);
         if (answer.kind !== "signed-in") {
           response.withError(
             result?.errorCode || 500,
@@ -56,7 +57,7 @@ export function useSignIn(
         return response;
       })
       .catch(() => {
-        applyAnswer(UNAVAILABLE_ANSWER);
+        applySignIn(UNAVAILABLE_ANSWER);
         return response.withError(500, SIGN_IN_ERROR);
       });
 

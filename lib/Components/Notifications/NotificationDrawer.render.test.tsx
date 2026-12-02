@@ -20,8 +20,11 @@ import {
 const socketHandlers = new Map<string, (...args: unknown[]) => void>();
 vi.mock("socket.io-client", () => ({
   io: () => ({
+    // socket.io tries again by itself after a network error
+    active: true,
     on: (event: string, handler: (...args: unknown[]) => void) =>
       socketHandlers.set(event, handler),
+    connect: vi.fn(),
     disconnect: vi.fn(),
   }),
 }));

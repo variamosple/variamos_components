@@ -168,3 +168,60 @@ describe("createNotificationApi", () => {
     for (const url of urls) expect(url).not.toMatch(/recipientId|userId/);
   });
 });
+
+describe("a refused access token (CMP-18)", () => {
+  const apiRenewing = (fetchImpl: typeof fetch) => {
+    let token = 1;
+    const onUnauthorized = vi.fn(() => {
+      token += 1;
+    });
+    const api = createNotificationApi({
+      apiUrl: "https://notifications.test",
+      getHeaders: () => Promise.resolve({ Authorization: `Bearer t-${token}` }),
+      onUnauthorized,
+      fetchImpl,
+    });
+    return { api, onUnauthorized };
+  };
+  const tokenOf = (call: unknown[]) =>
+    new Headers((call[1] as RequestInit).headers).get("Authorization");
+
+  it("is renewed, and the call sent once more with the new one", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockReturnValueOnce(json({ message: "Unauthorized" }, 401))
+      .mockReturnValueOnce(json([item]));
+    const { api, onUnauthorized } = apiRenewing(fetchImpl);
+
+    const items = await api.list({ folder: "inbox", page: 1, limit: 10 });
+
+    expect(items?.map((n) => n.id)).toEqual(["n-1"]);
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+    expect(fetchImpl.mock.calls.map(tokenOf)).toEqual([
+      "Bearer t-1",
+      "Bearer t-2",
+    ]);
+  });
+
+  it("is tried again once only", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() => json({ message: "Unauthorized" }, 401));
+    const { api, onUnauthorized } = apiRenewing(fetchImpl);
+
+    await expect(api.markAllAsRead()).resolves.toBe(false);
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([403, 404, 500])("is kept on %i", async (status) => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() => json({}, status));
+    const { api, onUnauthorized } = apiRenewing(fetchImpl);
+
+    await expect(api.markAsRead("n-1")).resolves.toBe(false);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+});
