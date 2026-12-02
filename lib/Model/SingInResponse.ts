@@ -8,4 +8,9 @@ export interface singInResponse {
   mfaRequired?: boolean;
   /** How many days a browser can be trusted, when the admin offers it. */
   trustedDeviceDays?: number;
+  /**
+   * The secret of a guest account: sent back with its id at the next guest
+   * sign in, it gives the same guest again (EV-146, SEC-14).
+   */
+  guestSecret?: string;
 }
