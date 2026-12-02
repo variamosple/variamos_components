@@ -89,13 +89,19 @@ export const NotificationProvider: FC<NotificationProviderProps> = ({
   adminApiUrl,
   children,
 }) => {
-  const userId = useSession().user?.id;
+  const session = useSession();
+  // While the page still shows an account that is no longer the one of the
+  // browser, it has no notifications: the cookie is the one of the other
+  // account (CMP-02)
+  const userId = session.isAccountChanged ? undefined : session.user?.id;
+  // One token per account: the token of the previous account is never
+  // used for the next one (CMP-01)
   const tokenProvider = useMemo(
     () =>
-      adminApiUrl
+      adminApiUrl && userId
         ? createAccessTokenProvider({ url: accessTokenUrl(adminApiUrl) })
         : null,
-    [adminApiUrl],
+    [adminApiUrl, userId],
   );
   const api = useMemo(
     () =>
@@ -103,6 +109,7 @@ export const NotificationProvider: FC<NotificationProviderProps> = ({
         ? createNotificationApi({
             apiUrl,
             getHeaders: headersFrom(tokenProvider),
+            onUnauthorized: () => tokenProvider?.clear(),
           })
         : null,
     [apiUrl, userId, tokenProvider],
@@ -119,7 +126,6 @@ export const NotificationProvider: FC<NotificationProviderProps> = ({
   useEffect(() => {
     if (!userId) {
       setIsOffline(false);
-      tokenProvider?.clear();
       clear();
       clearPreferences();
       return;
@@ -132,7 +138,11 @@ export const NotificationProvider: FC<NotificationProviderProps> = ({
     });
     void fetchNotifications("inbox");
     void fetchPreferences();
-    return disconnect;
+    return () => {
+      disconnect();
+      // A request still on its way is not kept for the next account
+      tokenProvider?.clear();
+    };
   }, [
     userId,
     apiUrl,

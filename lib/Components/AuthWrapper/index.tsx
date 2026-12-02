@@ -134,8 +134,10 @@ const SessionBanner: React.FC<{ onSignInHere: () => void }> = ({
 const SessionBannerContent: React.FC<{ onSignInHere: () => void }> = ({
   onSignInHere,
 }) => {
-  const { isServerUnreachable, isReadOnly, isSessionClosed } = useSession();
+  const { isServerUnreachable, isReadOnly, isSessionClosed, isAccountChanged } =
+    useSession();
 
+  if (isAccountChanged) return <AccountChangedBanner />;
   if (isSessionClosed) {
     return <SessionClosedBanner onSignInHere={onSignInHere} />;
   }
@@ -151,6 +153,29 @@ const SessionBannerContent: React.FC<{ onSignInHere: () => void }> = ({
     </Alert>
   );
 };
+
+/**
+ * Another account was signed in on this browser: the page still shows the
+ * previous one and saves nothing; reloading it opens it for the account
+ * signed in. The browser asks first when a form holds unsaved input.
+ */
+const AccountChangedBanner: React.FC = () => (
+  <Alert
+    style={BANNER_STYLE}
+    variant="danger"
+    role="alert"
+    className="m-0 rounded-0 py-2"
+  >
+    <p className="mb-2">{pageText(TEXTS.accountChanged)}</p>
+    <Button
+      size="sm"
+      variant="primary"
+      onClick={() => window.location.reload()}
+    >
+      {pageText(TEXTS.reloadPage)}
+    </Button>
+  </Alert>
+);
 
 /**
  * The session is over, and a form holds unsaved input: the page stays, read
@@ -250,6 +275,16 @@ export const SESSION_TEXTS = Object.freeze({
     en: "Keep my input",
     es: "Conservar lo escrito",
     fr: "Garder ma saisie",
+  },
+  accountChanged: {
+    en: "Another account is now signed in on this browser. This page still shows the previous account and saves nothing: reload it to go on with the account signed in.",
+    es: "Otra cuenta ha iniciado sesión en este navegador. Esta página sigue mostrando la cuenta anterior y no guarda nada: recárguela para continuar con la cuenta conectada.",
+    fr: "Un autre compte est maintenant connecté dans ce navigateur. Cette page montre encore le compte précédent et n'enregistre rien : rechargez-la pour continuer avec le compte connecté.",
+  },
+  reloadPage: {
+    en: "Reload the page",
+    es: "Recargar la página",
+    fr: "Recharger la page",
   },
   dropInputAndSignIn: {
     en: "Drop my input and sign in",

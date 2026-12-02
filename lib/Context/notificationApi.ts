@@ -70,6 +70,11 @@ export function preferencesOf(
 export interface NotificationApiOptions {
   apiUrl: string;
   getHeaders: () => Promise<Record<string, string>>;
+  /**
+   * Called when the service refuses the access token (401), before the
+   * call is sent once more with new headers (CMP-18).
+   */
+  onUnauthorized?: () => void;
   fetchImpl?: typeof fetch;
 }
 
@@ -86,16 +91,24 @@ export interface NotificationPage {
 export function createNotificationApi({
   apiUrl,
   getHeaders,
+  onUnauthorized,
   fetchImpl = fetch,
 }: NotificationApiOptions) {
   // The recipient is the user of the access token: the service reads it
   // there, never from the address
-  const send = async (path: string, method?: string, body?: string) => {
-    const response = await fetchImpl(`${apiUrl}/notifications${path}`, {
+  const call = async (path: string, method?: string, body?: string) =>
+    fetchImpl(`${apiUrl}/notifications${path}`, {
       method,
       headers: await getHeaders(),
       body,
     });
+  const send = async (path: string, method?: string, body?: string) => {
+    let response = await call(path, method, body);
+    // An expired token (late clock, admin restarted): a new one, once
+    if (response.status === 401 && onUnauthorized) {
+      onUnauthorized();
+      response = await call(path, method, body);
+    }
     return response.ok ? response : null;
   };
   const readJson = async (response: Response | null): Promise<unknown> =>
