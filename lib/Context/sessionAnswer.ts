@@ -3,17 +3,25 @@ import type { SessionUser } from "../Model";
 /**
  * What an answer of GET /auth/session-info says about the session.
  *
- * Only the admin can say that the session is over, with 401 or 403. Any other
- * failure (no network, a proxy error page, an error code that is not a
- * number, a 5xx while the admin restarts) says nothing about the session:
- * it is "unavailable", and the signed-in user is kept (ADM-N09).
+ * Only the admin can say that the session is over: with 401 or 403 from the
+ * guard of variamos-security, or with the code of its domain,
+ * "UNAUTHORIZED_ACCESS" or "FORBIDDEN", that session-info sends with a 401
+ * for an expired session or a closed account (TRV-79). Any other failure (no
+ * network, a proxy error page, another error code, a 5xx while the admin
+ * restarts) says nothing about the session: it is "unavailable", and the
+ * signed-in user is kept (ADM-N09).
  */
 export type SessionAnswer =
   | { kind: "signed-in"; user: SessionUser; redirect?: string }
   | { kind: "signed-out" }
   | { kind: "unavailable" };
 
-const SIGNED_OUT_CODES = new Set([401, 403]);
+const SIGNED_OUT_CODES = new Set<unknown>([
+  401,
+  403,
+  "UNAUTHORIZED_ACCESS",
+  "FORBIDDEN",
+]);
 
 const UNAVAILABLE: SessionAnswer = { kind: "unavailable" };
 
@@ -29,7 +37,7 @@ export function readSessionAnswer(result: unknown): SessionAnswer {
 
   const { errorCode, data } = result;
   if (errorCode !== undefined && errorCode !== null) {
-    return typeof errorCode === "number" && SIGNED_OUT_CODES.has(errorCode)
+    return SIGNED_OUT_CODES.has(errorCode)
       ? { kind: "signed-out" }
       : UNAVAILABLE;
   }
