@@ -6,7 +6,7 @@ import type {
 } from "../Model";
 import { keepGuest, readGuest } from "./guestId";
 import { readSessionAnswer, type SessionAnswer } from "./sessionAnswer";
-import { UNAVAILABLE_ANSWER } from "./useWatchedSession";
+import { UNAVAILABLE_ANSWER } from "./sessionChecks";
 
 const SIGN_IN_ERROR = "Sign in error.";
 

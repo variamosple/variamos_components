@@ -68,7 +68,7 @@ export function useBugReport(adminApiUrl: string) {
     if (refusal) {
       setError(refusal);
       // A refused session is renewed or said, and the report stays open
-      checkSession();
+      void checkSession();
     } else {
       setShow(false);
     }

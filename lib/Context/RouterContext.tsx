@@ -19,7 +19,12 @@ export const RouterContext = createContext<RouterContextProps | undefined>(
 export const getBasePath = () =>
   document.querySelector("base")?.getAttribute("href") || "/";
 
-export const isAbsoluteUrl = (url: string) => /^[a-z]+:\/\/[^/]+/i.test(url);
+/**
+ * Whether the address leaves the application: a web address (http or
+ * https) with a host. "javascript://…" and "data://…" are not: a router
+ * that opens the absolute addresses never runs them (FRS-23).
+ */
+export const isAbsoluteUrl = (url: string) => /^https?:\/\/[^/]+/i.test(url);
 
 export const useRouter = (): RouterContextProps => {
   const context = useContext(RouterContext);

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionAnswer } from "./sessionAnswer";
-import { watchSession } from "./useWatchedSession";
+import { hiddenCheckInterval, watchSession } from "./sessionChecks";
 
 const signedIn: SessionAnswer = {
   kind: "signed-in",
@@ -115,5 +115,77 @@ describe("watchSession", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(apply).not.toHaveBeenCalled();
     expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the next check after an answer that has just arrived (CMP-06)", async () => {
+    const load = answersInOrder(signedIn);
+    const stop = watchSession(load, vi.fn(), {
+      last: { kind: "signed-in", at: Date.now() - 1_000 },
+    });
+
+    await vi.advanceTimersByTimeAsync(58_999);
+    expect(load).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(load).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it("tries again after 5 s when the admin has just not answered", async () => {
+    const load = answersInOrder(unavailable);
+    const stop = watchSession(load, vi.fn(), {
+      last: { kind: "unavailable", at: Date.now() },
+    });
+
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(load).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(load).toHaveBeenCalledOnce();
+    // The second failure in a row: 10 s
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(load).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(load).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("checks at once after an older answer, unless asked to wait", async () => {
+    const last = { kind: "signed-in" as const, at: Date.now() - 30_000 };
+    const now = answersInOrder(signedIn);
+    const stopNow = watchSession(now, vi.fn(), { last });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(now).toHaveBeenCalledOnce();
+    stopNow();
+
+    const due = answersInOrder(signedIn);
+    const stopDue = watchSession(due, vi.fn(), {
+      last,
+      waitForDue: true,
+      intervalMs: 60_000,
+    });
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(due).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(due).toHaveBeenCalledOnce();
+    stopDue();
+  });
+
+  it("applies no outdated answer, and keeps its rhythm (CMP-07)", async () => {
+    const load = vi
+      .fn<() => Promise<SessionAnswer | undefined>>()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue(signedIn);
+    const apply = vi.fn();
+    const stop = watchSession(load, apply);
+
+    await vi.advanceTimersByTimeAsync(0);
+    expect(apply).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(apply).toHaveBeenCalledWith(signedIn);
+    stop();
+  });
+
+  it("checks a hidden tab a minute before the token ends, once a minute at least", () => {
+    expect(hiddenCheckInterval(15 * 60_000)).toBe(14 * 60_000);
+    expect(hiddenCheckInterval(90_000)).toBe(60_000);
   });
 });

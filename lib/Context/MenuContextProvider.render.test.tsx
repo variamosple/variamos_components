@@ -58,6 +58,13 @@ const MenuView = () => {
   );
 };
 
+/** Moves the clock by steps, so that React renders between the timers. */
+const advanceBySteps = async (ms: number, step = 1_000) => {
+  for (let done = 0; done < ms; done += step) {
+    await act(() => vi.advanceTimersByTimeAsync(Math.min(step, ms - done)));
+  }
+};
+
 const menuAnswer = () =>
   Promise.resolve(new ResponseModel<Menu>().withData(MENU));
 
@@ -132,7 +139,20 @@ describe("MenuContextProvider", () => {
       const requestMenu = vi
         .fn()
         .mockRejectedValue(new TypeError("Failed to fetch"));
-      renderMenu([], "/admin/", requestMenu);
+      // A visitor: no account arrives to start a new round
+      render(
+        <RouterContext.Provider value={routerOf()}>
+          <SessionProvider
+            loginUrl="/login"
+            getSessionInfo={sessionInfoOf(null)}
+            requestLogout={vi.fn()}
+          >
+            <MenuContextProvider requestMenu={requestMenu}>
+              <MenuView />
+            </MenuContextProvider>
+          </SessionProvider>
+        </RouterContext.Provider>,
+      );
 
       for (const delay of MENU_RETRY_DELAYS_MS) {
         await act(() => vi.advanceTimersByTimeAsync(delay));
@@ -141,6 +161,42 @@ describe("MenuContextProvider", () => {
 
       expect(requestMenu).toHaveBeenCalledTimes(4);
       expect(screen.getByText("items:")).toBeInTheDocument();
+    });
+
+    it("asks the menu again when the admin answers again (CMP-08)", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      let isAdminUp = false;
+      const getSessionInfo = () =>
+        isAdminUp
+          ? sessionInfoOf(userOf())()
+          : Promise.reject(new TypeError("Failed to fetch"));
+      const requestMenu = vi.fn(() =>
+        isAdminUp
+          ? menuAnswer()
+          : Promise.reject(new TypeError("Failed to fetch")),
+      );
+      render(
+        <RouterContext.Provider value={routerOf({ basePath: "/admin/" })}>
+          <SessionProvider
+            loginUrl="/login"
+            getSessionInfo={getSessionInfo}
+            requestLogout={vi.fn()}
+          >
+            <MenuContextProvider requestMenu={requestMenu}>
+              <MenuView />
+            </MenuContextProvider>
+          </SessionProvider>
+        </RouterContext.Provider>,
+      );
+      // The admin restarts for longer than the tries of the menu
+      await advanceBySteps(30_000);
+      expect(requestMenu).toHaveBeenCalledTimes(4);
+
+      isAdminUp = true;
+      await advanceBySteps(60_000);
+
+      expect(await screen.findByText("items: Projects")).toBeInTheDocument();
+      expect(requestMenu).toHaveBeenCalledTimes(5);
     });
   });
 });

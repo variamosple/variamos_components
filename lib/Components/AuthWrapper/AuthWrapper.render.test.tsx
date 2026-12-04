@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   renderWithContexts,
   routerOf,
+  sessionInfoOf,
   userOf,
 } from "../../../test/renderWithContexts";
 import { ResponseModel, type SessionInfoResponse } from "../../Model";
@@ -12,6 +13,13 @@ import {
   SERVER_UNREACHABLE_FIRST_LOAD,
   SERVER_UNREACHABLE_SIGNED_IN,
 } from "./index";
+
+/** Moves the clock by steps, so that React renders between the timers. */
+const advanceBySteps = async (ms: number, step = 1_000) => {
+  for (let done = 0; done < ms; done += step) {
+    await act(() => vi.advanceTimersByTimeAsync(Math.min(step, ms - done)));
+  }
+};
 
 describe("AuthWrapper", () => {
   afterEach(() => {
@@ -38,15 +46,17 @@ describe("AuthWrapper", () => {
       { router },
     );
 
-    // The address is encoded, then encoded again as a parameter
-    const redirectTo = encodeURIComponent(
-      encodeURIComponent(window.location.href),
-    );
+    // Encoded once, as a parameter: the sign-in page reads the address
+    const redirectTo = new URLSearchParams({
+      redirectTo: window.location.href,
+    }).toString();
     await vi.waitFor(() =>
-      expect(router.navigate).toHaveBeenCalledWith(
-        `/login?redirectTo=${redirectTo}`,
-      ),
+      expect(router.navigate).toHaveBeenCalledWith(`/login?${redirectTo}`),
     );
+    const [[address]] = vi.mocked(router.navigate).mock.calls;
+    expect(
+      new URLSearchParams(String(address).split("?")[1]).get("redirectTo"),
+    ).toBe(window.location.href);
     expect(screen.queryByText("Private page")).not.toBeInTheDocument();
     // Never signed in on this page: no ended session to tell
     expect(router.navigate).not.toHaveBeenCalledWith(
@@ -89,6 +99,62 @@ describe("AuthWrapper", () => {
     expect(
       screen.queryByText(SERVER_UNREACHABLE_SIGNED_IN),
     ).not.toBeInTheDocument();
+  });
+
+  it("does not leave a page that is gone before its sign-in (CMP-07)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const router = routerOf();
+    const { unmount } = renderWithContexts(
+      <AuthWrapper redirectPath="/login">
+        <p>Private page</p>
+      </AuthWrapper>,
+      { router },
+    );
+    await act(() => vi.advanceTimersByTimeAsync(100));
+
+    unmount();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it("sends to sign in again after a session that came back (CMP-07)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let isHidden = false;
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => isHidden,
+    });
+    const showTab = (hidden: boolean) =>
+      act(() => {
+        isHidden = hidden;
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    const router = routerOf();
+    const answers = [userOf(), null, userOf(), null];
+    let call = 0;
+    const sessionInfo = () =>
+      sessionInfoOf(answers[Math.min(call++, answers.length - 1)])();
+    renderWithContexts(
+      <AuthWrapper redirectPath="/login">
+        <p>Private page</p>
+      </AuthWrapper>,
+      { router, sessionInfo },
+    );
+    await screen.findByText("Private page");
+
+    // The session ends; the page asks the sign-in, and stays (fake router)
+    await advanceBySteps(60_300, 100);
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    // Signed in again in another tab, then shown again
+    await showTab(true);
+    await showTab(false);
+    expect(await screen.findByText("Private page")).toBeInTheDocument();
+
+    // The session ends again: the page asks the sign-in again
+    await advanceBySteps(60_300, 100);
+    expect(router.navigate).toHaveBeenCalledTimes(2);
+    Reflect.deleteProperty(document, "hidden");
   });
 
   it("waits, without sending anywhere, when the admin does not answer", async () => {
