@@ -190,7 +190,7 @@ describe("ProtectedRoute", () => {
     expect(await screen.findByText("Users")).toBeInTheDocument();
   });
 
-  it("sends a user without the permission to the refusal page", async () => {
+  it("sends a user without the permission to the refusal page, in place of the page (FRS-19)", async () => {
     const router = routerOf();
     renderWithContexts(
       <ProtectedRoute
@@ -203,9 +203,48 @@ describe("ProtectedRoute", () => {
     );
 
     await vi.waitFor(() =>
-      expect(router.navigate).toHaveBeenCalledWith("/403"),
+      expect(router.navigate).toHaveBeenCalledWith("/403", { replace: true }),
     );
     expect(screen.queryByText("Users")).not.toBeInTheDocument();
+  });
+
+  it("asks one of the roles listed, as the menu (CMP-10)", async () => {
+    const router = routerOf();
+    renderWithContexts(
+      <ProtectedRoute
+        allowedRoles={["Administrator"]}
+        allowedPermissions={[]}
+        notAuthorizedPath="/403"
+      >
+        <p>Roles</p>
+      </ProtectedRoute>,
+      { user: userOf({ roles: ["Teacher"] }), router },
+    );
+
+    await vi.waitFor(() =>
+      expect(router.navigate).toHaveBeenCalledWith("/403", { replace: true }),
+    );
+    expect(screen.queryByText("Roles")).not.toBeInTheDocument();
+  });
+
+  it("shows nothing and goes nowhere while no one is signed in", async () => {
+    const router = routerOf();
+    const sessionInfo = vi.fn(sessionInfoOf(null));
+    renderWithContexts(
+      <ProtectedRoute
+        allowedPermissions={["users::query"]}
+        notAuthorizedPath="/403"
+      >
+        <p>Users</p>
+      </ProtectedRoute>,
+      { router, sessionInfo },
+    );
+
+    await vi.waitFor(() => expect(sessionInfo).toHaveBeenCalledWith());
+    // The answer of the session is applied
+    await act(async () => {});
+    expect(screen.queryByText("Users")).not.toBeInTheDocument();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it("shows a page that asks no permission", async () => {

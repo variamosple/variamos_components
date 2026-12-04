@@ -89,6 +89,19 @@ Since 0.15.0:
 - After the notification service refused the socket (token missing or expired), the socket connects again with a new token after 5 s, 10 s, 20 s, 40 s, then once a minute, until a connection lasts: socket.io does not do it by itself after such a refusal (NOT-08).
 - `useSession().logout()` forgets the guest kept by the browser once the admin has closed the session: on a shared computer, the next guest gets an account of their own. A sign out that fails keeps it.
 
+Since 0.16.0 (what to change in an application: [MIGRATION.md](MIGRATION.md)):
+
+- Only the answer of the last check of the session is applied; a sign in or a sign out drops the answers asked before (CMP-07). `getSessionInfo` is read at each call, so a new function given by a render is used (CMP-06). The timers of the session, of the sign out and of `AuthWrapper` stop when they unmount.
+- `useSession().checkSession()` resolves to `true` when the same account is still signed in, `false` otherwise (it resolved to nothing).
+- While the tab is hidden, the session is checked a minute before the token ends (after 14 minutes for 15), and when the tab is shown again (CMP-17). The menu is asked again when the admin answers again after a failure, or when the account changes (CMP-08).
+- `AuthWrapper` keeps the page mounted while the session is checked again: a form no longer loses what it holds at each check. `redirectTo` is encoded once, and a redirect is cancelled when the session comes back.
+- `isAbsoluteUrl` and `navigate` accept only `http:` and `https:` addresses; another protocol (`javascript:`, `data:`) is refused with a warning (FRS-23).
+- `ConfirmationModal` and `DEFAULT_ADMIN_API_URL` are exported by name (CMP-05). `Header` works without a `NotificationProvider`: it shows no bell then.
+- Menu entries: an empty list of roles or permissions asks nothing, as `variamos-security` does; before, `allowedRoles: []` next to permissions hid the entry from everyone (CMP-10). `ProtectedRoute` uses the same rule, accepts `allowedRoles`, and goes to `notAuthorizedPath` in place of the refused page in the history, so that "Back" does not open it again (FRS-19). It still does not check the sign in: keep it inside `AuthWrapper`.
+- `Paginator` locks "Next" and "Last" without result; `usePaginatedQuery` counts one page when the filter has no page size, and `initialFilter` is optional, as it was never read (CMP-09).
+- The bug report says that the attachment is too large on a 413, and that the server refused the report when the answer is not the JSON of the admin (CMP-13).
+- `package.json` declares the MIT license, the repository and `exports`: the package itself and the paths under `dist/` (CMP-12). `bootstrap` 5 is an optional peer dependency.
+
 ## Development
 
 Requires Node 26 (`.nvmrc`, `.mise.toml`). `npm install` sets up the Git hooks: Biome and cspell on the staged files before a commit, the conventional commit format, and typecheck, lint and tests before a push.
