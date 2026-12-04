@@ -10,7 +10,8 @@ import { errorOfFailure, errorOfResponse } from "./queryError";
 
 interface UsePaginatedQueryProps<Filter extends PagedModel, Response> {
   queryFunction: (filter: Filter) => Promise<ResponseModel<Response[]>>;
-  initialFilter: Filter;
+  /** Not read: the first filter is the one given to loadData. */
+  initialFilter?: Filter;
   initialPage?: number;
 }
 
@@ -39,6 +40,12 @@ export const filterOfPage = <Filter extends PagedModel>(
   Object.assign(Object.create(Object.getPrototypeOf(filter)), filter, {
     pageNumber,
   });
+
+/** The pages of `total` items; one page for them all without a page size. */
+const pageCount = (total: number, pageSize?: number) => {
+  if (total <= 0) return 0;
+  return pageSize && pageSize > 0 ? Math.ceil(total / pageSize) : 1;
+};
 
 export function usePaginatedQuery<Filter extends PagedModel, Response>({
   queryFunction,
@@ -72,9 +79,7 @@ export function usePaginatedQuery<Filter extends PagedModel, Response>({
             if (isLatest()) {
               setData(response.data ?? []);
               setTotalItems(response.totalCount ?? 0);
-              setTotalPages(
-                Math.ceil((response.totalCount ?? 0) / next.pageSize),
-              );
+              setTotalPages(pageCount(response.totalCount ?? 0, next.pageSize));
               setError(errorOfResponse(response));
             }
             return response;

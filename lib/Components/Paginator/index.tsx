@@ -54,6 +54,9 @@ export const Paginator: FC<PaginatorProps> = ({
     return range(startPage, endPage);
   }, [currentPage, totalPages]);
 
+  // No result (0 pages) or an unknown count: nothing after this page
+  const isLastPage = !(currentPage < totalPages);
+
   return (
     <Pagination className="d-flex justify-content-end">
       <Pagination.First
@@ -99,12 +102,12 @@ export const Paginator: FC<PaginatorProps> = ({
 
       <Pagination.Next
         onClick={() => onPageChange(currentPage + 1)}
-        disabled={currentPage === totalPages}
+        disabled={isLastPage}
       />
 
       <Pagination.Last
         onClick={() => onPageChange(totalPages)}
-        disabled={currentPage === totalPages}
+        disabled={isLastPage}
       />
     </Pagination>
   );

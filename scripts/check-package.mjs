@@ -12,6 +12,16 @@ if (!npmCli) {
 }
 
 const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+
+// What a consumer reads before installing: the license and the sources
+// (CMP-12)
+const undeclared = ["license", "repository"].filter(
+  (field) => !manifest[field],
+);
+if (undeclared.length > 0) {
+  console.error("Not declared in package.json:", undeclared);
+  process.exit(1);
+}
 const [pack] = JSON.parse(
   execFileSync(
     process.execPath,
@@ -21,7 +31,7 @@ const [pack] = JSON.parse(
 );
 const files = pack.files.map((file) => file.path);
 
-const expected = [manifest.main, manifest.types]
+const expected = [manifest.main, manifest.types, "LICENSE"]
   .filter(Boolean)
   .map((path) => path.replace(/^\.\//, ""));
 const missing = expected.filter((path) => !files.includes(path));

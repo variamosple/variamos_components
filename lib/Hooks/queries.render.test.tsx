@@ -113,6 +113,22 @@ describe("usePaginatedQuery", () => {
     expect(result.current.error).toBe("Not allowed");
   });
 
+  it.each([
+    ["no result", 0, 2, 0],
+    ["no page size", 5, undefined, 1],
+    ["a page size of 0", 5, 0, 1],
+  ])("counts the pages with %s (CMP-09)", async (_case, total, size, pages) => {
+    const { result } = renderHook(() =>
+      usePaginatedQuery<PagedModel, string>({
+        queryFunction: () => Promise.resolve(page([], total)),
+      }),
+    );
+
+    await act(() => result.current.loadData(new PagedModel(1, size as number)));
+
+    expect(result.current.totalPages).toBe(pages);
+  });
+
   it("changes page on a copy of the filter", async () => {
     const queryFunction = vi.fn((filter: UsersFilter) =>
       Promise.resolve(page([`page ${filter.pageNumber}`], 6)),

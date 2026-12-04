@@ -188,6 +188,13 @@ export const NotificationProvider: FC<NotificationProviderProps> = ({
   );
 };
 
+/**
+ * Whether a NotificationProvider is around: the header shows the bell and
+ * the drawer only then, and works without one (CMP-05).
+ */
+export const useHasNotifications = (): boolean =>
+  useContext(NotificationContext) !== undefined;
+
 export const useNotifications = (): NotificationContextType => {
   const context = useContext(NotificationContext);
   if (context === undefined) {

@@ -16,6 +16,18 @@ export interface BugReportSender {
 
 const SUBMIT_FAILED = "Failed to submit bug. Please try again.";
 
+/** 413 of the proxy or of the admin: the attachment is over its limit. */
+export const ATTACHMENT_TOO_LARGE =
+  "The attached file is too large. Choose a smaller file, or send the report without it.";
+
+/** An answer that is not the JSON of the admin: a proxy error page. */
+export const serverRefused = (status: number) =>
+  `The server could not take the report (error ${status}). Please try again later.`;
+
+/** The JSON body of the answer, or undefined when it is not JSON. */
+const bodyOf = (response: Response): Promise<unknown> =>
+  response.json().catch(() => undefined);
+
 /** The bug route, next to the versioned API: ".../v1" and ".../" give "/bugs". */
 export const bugReportUrl = (adminApiUrl: string) =>
   `${adminApiUrl.replace(/\/v1$/, "").replace(/\/$/, "")}/bugs`;
@@ -41,7 +53,12 @@ export async function submitBugReport(
       body: formData,
       credentials: "include",
     });
-    const body: unknown = await response.json();
+    // Before the body: a proxy answers 413 with a page of its own (CMP-13)
+    if (response.status === 413) return ATTACHMENT_TOO_LARGE;
+    const body = await bodyOf(response);
+    if (body === undefined) {
+      return response.ok ? SUBMIT_FAILED : serverRefused(response.status);
+    }
     if (response.ok && !fieldOf(body, "errorCode")) return null;
     const message = fieldOf(body, "message");
     return typeof message === "string" && message !== ""

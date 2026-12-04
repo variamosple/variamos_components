@@ -56,6 +56,17 @@ describe("Header", () => {
     });
   });
 
+  it("works without a NotificationProvider, without the bell (CMP-05)", async () => {
+    renderWithContexts(<Header signInUrl="/login" />, { user: userOf() });
+
+    expect(
+      await screen.findByRole("button", { name: /Ada Lovelace/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Notifications" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows the menu, the bell and the account of a signed-in user", async () => {
     const user = userOf();
     renderWithContexts(<Header signInUrl="/login" />, {

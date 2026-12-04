@@ -31,6 +31,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -58,5 +60,7 @@ jobs:
           done
           node -e 'console.log("react", require("react").version, "react-dom", require("react-dom").version)'
 
+      # The test script of package.json, as the shared checks (DOC-14);
+      # coverage is left to them
       - name: Run unit tests with React 18
-        run: npx vitest run
+        run: npm test -- --coverage.enabled=false
