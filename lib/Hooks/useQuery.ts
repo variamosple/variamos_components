@@ -4,7 +4,8 @@ import { errorOfFailure, errorOfResponse } from "./queryError";
 
 interface UseQueryProps<Filter, Response> {
   queryFunction: (filter: Filter) => Promise<ResponseModel<Response>>;
-  initialFilter: Filter;
+  /** Not read: the first filter is the one given to loadData. */
+  initialFilter?: Filter;
 }
 
 interface QueryResult<Filter, Response> {

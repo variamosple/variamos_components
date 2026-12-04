@@ -8,10 +8,28 @@ React components and contexts shared by the VariaMos front ends: the session, th
 npm install @variamosple/variamos-components
 ```
 
-Peer dependencies: `react` and `react-dom` 18 or 19, `react-bootstrap` 2, `react-bootstrap-icons` 1.
+Peer dependencies: `react` and `react-dom` 18 or 19, `react-bootstrap` 2, `react-bootstrap-icons` 1, and the CSS of Bootstrap 5. `bootstrap` is an optional peer dependency: install it (`bootstrap/dist/css/bootstrap.min.css`), or load the CSS from a CDN.
 
 ```tsx
 import { Header, SessionProvider } from "@variamosple/variamos-components";
+```
+
+Import from the package itself; paths under `dist/` still resolve, for the imports of older versions, but they are not a stable API.
+
+### Providers
+
+`RouterContext.Provider` goes around the application with the router of the application (`navigate`, `params`, `queryParams`, `pathname`, `basePath`), then `SessionProvider`, then `MenuContextProvider`. `NotificationProvider` is optional: inside it, the header shows the notification bell and drawer of a signed-in user; without it, since 0.16.0, the header works without them, and only `useNotifications()` needs it.
+
+```tsx
+<RouterContext.Provider value={router}>
+  <SessionProvider loginUrl="/login" getSessionInfo={getSessionInfo} requestLogout={requestLogout}>
+    <MenuContextProvider requestMenu={requestMenu}>
+      <NotificationProvider apiUrl={notificationsUrl} adminApiUrl={adminUrl}>
+        <Header signInUrl="/login" adminApiUrl={DEFAULT_ADMIN_API_URL} />
+      </NotificationProvider>
+    </MenuContextProvider>
+  </SessionProvider>
+</RouterContext.Provider>
 ```
 
 The user menu of the header has the class `variamos-header-options`; its id is generated, so tests and styles should use the class.
@@ -87,6 +105,8 @@ Requires Node 26 (`.nvmrc`, `.mise.toml`). `npm install` sets up the Git hooks: 
 | `npm run build` | Builds `dist/` |
 | `npm run check-package` | What `npm pack` would publish, then publint |
 
-The CI runs the same commands on every pull request, and the tests once more with React 18, which the package also accepts (versions locked in `ci/react-18/package-lock.json`). The package is published to npm by hand.
+The CI runs the same commands on every pull request, and the tests once more with React 18, which the package also accepts (versions locked in `ci/react-18/package-lock.json`). A test checks that every name of this README that looks like an export (`Header`, `useQuery`, `DEFAULT_ADMIN_API_URL`...) is exported by the package.
+
+The package is published to npm by hand, from `main` once the pull request of the version is merged: `npm publish` (it asks for a one-time code), then a tag on the commit published, `git tag vX.Y.Z && git push origin vX.Y.Z`. Every version since 0.2.3 has its tag. The package is under the MIT license (`LICENSE`).
 
 Render tests use `test/renderWithContexts.tsx`: the real session and notification providers over a fake session-info and a fake notification service, and the router and menu given by the test. `axeViolations` lists what axe finds in an element (color contrast aside: jsdom computes no style).

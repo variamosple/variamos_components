@@ -38,10 +38,19 @@ describe("isAllowedFor", () => {
     expect(isAllowedFor({ allowedRoles: ["admin"] }, undefined)).toBe(false);
   });
 
-  it("keeps the earlier rule for an empty list next to a filled one", () => {
+  it("asks nothing of an empty list next to a filled one, as variamos-security (CMP-10)", () => {
     expect(
       isAllowedFor(
         { allowedRoles: [], allowedPermissions: ["projects::query"] },
+        user,
+      ),
+    ).toBe(true);
+    expect(
+      isAllowedFor({ allowedRoles: ["admin"], allowedPermissions: [] }, user),
+    ).toBe(true);
+    expect(
+      isAllowedFor(
+        { allowedRoles: [], allowedPermissions: ["users::delete"] },
         user,
       ),
     ).toBe(false);

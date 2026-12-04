@@ -1,6 +1,7 @@
 import { type FC, useId, useState } from "react";
 import { Container, Nav, Navbar } from "react-bootstrap";
 import { useMenu, useRouter, useSession } from "../../Context";
+import { useHasNotifications } from "../../Context/NotificationContext";
 import { NotificationBell } from "../Notifications/NotificationBell";
 import { NotificationDrawer } from "../Notifications/NotificationDrawer";
 import { HeaderBrand } from "./HeaderBrand";
@@ -11,6 +12,7 @@ import { SkipLink } from "./SkipLink";
 import { SubHeader } from "./SubHeader";
 import styles from "./styles.module.css";
 
+export { DEFAULT_ADMIN_API_URL } from "./HeaderOptions";
 export { DEFAULT_MAIN_CONTENT_ID } from "./keyboardAccess";
 export { type BugReportPrefill, openBugReport } from "./useBugReport";
 
@@ -41,6 +43,8 @@ export const Header: FC<HeaderProps> = ({
   const { items } = useMenu();
   const { navigate, basePath } = useRouter();
   const { isAuthenticated, isLoading } = useSession();
+  // Without a NotificationProvider, the header has no bell (CMP-05)
+  const hasNotifications = useHasNotifications();
   const [showDrawer, setShowDrawer] = useState(false);
   const menuId = useId();
 
@@ -60,7 +64,7 @@ export const Header: FC<HeaderProps> = ({
           <Nav
             className={`flex-row align-items-center ms-auto order-md-last ${styles.accountNav}`}
           >
-            {isAuthenticated ? (
+            {isAuthenticated && hasNotifications ? (
               <>
                 <NotificationBell
                   onClick={() => setShowDrawer(true)}

@@ -2,9 +2,35 @@
   "name": "@variamosple/variamos-components",
   "private": false,
   "version": "0.15.0",
+  "description": "React components and contexts shared by the VariaMos front ends: session, menu, header, bug report and notifications.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/variamosple/variamos_components.git"
+  },
+  "bugs": {
+    "url": "https://github.com/variamosple/variamos_components/issues"
+  },
+  "homepage": "https://github.com/variamosple/variamos_components#readme",
   "type": "module",
   "main": "dist/main.js",
   "types": "dist/main.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/main.d.ts",
+      "default": "./dist/main.js"
+    },
+    "./dist/assets/*": "./dist/assets/*",
+    "./dist/*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./dist/*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "dist"
   ],
@@ -26,10 +52,16 @@
     "prepare": "husky"
   },
   "peerDependencies": {
+    "bootstrap": "^5.0.0",
     "react": "^18.3.1 || ^19.0.0",
     "react-bootstrap": "^2.10.9",
     "react-bootstrap-icons": "^1.11.5",
     "react-dom": "^18.3.1 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "bootstrap": {
+      "optional": true
+    }
   },
   "dependencies": {
     "socket.io-client": "^4.8.4"
