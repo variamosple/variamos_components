@@ -31,6 +31,7 @@ export const AuthWrapper: React.FC<AuthWrapperProps> = ({
   children,
 }) => {
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { isAuthenticated, isLoading, isServerUnreachable, isReadOnly } =
     useSession();
   const { navigate } = useRouter();
@@ -41,14 +42,26 @@ export const AuthWrapper: React.FC<AuthWrapperProps> = ({
   const redirectToSignIn = useCallback(() => {
     const searchParams = new URLSearchParams();
     if (wasSignedInRef.current) searchParams.set("reason", "session-expired");
-    searchParams.set("redirectTo", encodeURIComponent(window.location.href));
+    // Encoded once, by the parameters
+    searchParams.set("redirectTo", window.location.href);
 
     setIsRedirecting(true);
-    setTimeout(
+    clearTimeout(redirectTimerRef.current);
+    redirectTimerRef.current = setTimeout(
       () => navigate(`${redirectPath}?${searchParams.toString()}`),
       300,
     );
   }, [navigate, redirectPath]);
+
+  // A session back before the page left (a sign-in in another tab): the
+  // page stays, and a later end of session sends it to sign in again
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    clearTimeout(redirectTimerRef.current);
+    setIsRedirecting(false);
+  }, [isAuthenticated]);
+
+  useEffect(() => () => clearTimeout(redirectTimerRef.current), []);
 
   // Sent to the sign-in page only when the admin says the session is over,
   // never because the admin did not answer (ADM-N09)
@@ -83,7 +96,9 @@ export const AuthWrapper: React.FC<AuthWrapperProps> = ({
     return () => document.removeEventListener("submit", blockSubmit, true);
   }, [isReadOnly]);
 
-  if (isLoading || !isAuthenticated) {
+  // Only until a session is read: a sign-in, a sign-up or a check later on
+  // keeps the page and its state mounted (CMP-06)
+  if (!isAuthenticated) {
     return (
       <div className="d-flex flex-column justify-content-center align-items-center gap-3 w-100 h-100">
         <Spinner

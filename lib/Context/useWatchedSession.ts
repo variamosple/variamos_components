@@ -2,95 +2,40 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Events } from "../Common";
 import { hasUnsavedInput, useHasUnsavedInput } from "../Hooks/unsavedInput";
 import type { ResponseModel, SessionInfoResponse, SessionUser } from "../Model";
+import type { SessionAnswer } from "./sessionAnswer";
 import {
-  readSessionAnswer,
-  retryDelay,
-  SESSION_CHECK_INTERVAL_MS,
-  type SessionAnswer,
-} from "./sessionAnswer";
+  type LastAnswer,
+  useSessionChecks,
+  useSessionRequests,
+} from "./sessionChecks";
 
-export const UNAVAILABLE_ANSWER: SessionAnswer = { kind: "unavailable" };
+/** A scheme other than http(s): "javascript:", "data:"… (FRS-23). */
+const OTHER_SCHEME = /^(?!https?:)[a-z][a-z\d+.-]*:/i;
 
-/** Asks the application to go to an address (sign-in page, redirection). */
+/**
+ * Asks the application to go to an address (sign-in page, redirection): a
+ * path, or a web address. Any other scheme is refused, whoever sent it.
+ */
 export const publishNavigation = (location?: string) => {
   if (!location) {
+    return;
+  }
+  if (OTHER_SCHEME.test(location.trim())) {
+    console.warn("Navigation refused: not a web address");
     return;
   }
 
   Events.publish("variamosNavigate", location);
 };
 
-/**
- * Checks the session until it is stopped: once a minute while the admin
- * answers, even to say that the session is over (a page kept for its input
- * sees a new sign-in made in another tab); after 5 s, 10 s, 20 s, 40 s, then
- * once a minute while it does not answer. Returns the function that stops
- * the checks; an answer that arrives after it is ignored.
- */
-export function watchSession(
-  loadAnswer: () => Promise<SessionAnswer>,
-  applyAnswer: (answer: SessionAnswer) => void,
-): () => void {
-  let failures = 0;
-  let stopped = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  const check = () => {
-    void loadAnswer().then((answer) => {
-      if (stopped) return;
-      applyAnswer(answer);
-      failures = answer.kind === "unavailable" ? failures + 1 : 0;
-      const delay =
-        failures > 0 ? retryDelay(failures) : SESSION_CHECK_INTERVAL_MS;
-      timer = setTimeout(check, delay);
-    });
-  };
-
-  check();
-  return () => {
-    stopped = true;
-    clearTimeout(timer);
-  };
-}
-
-interface SessionChecks {
-  /** A session is shown, or the admin did not answer yet. */
-  isWatching: boolean;
-  isPageActive: boolean;
-  setIsLoading: (isLoading: boolean) => void;
-}
-
-/**
- * Reads the session when the page opens, then checks it while it is
- * watched and the page is active. Returns the function that checks it at
- * once, after a refusal of a service (401).
- */
-function useSessionChecks(
-  getSessionInfo: () => Promise<ResponseModel<SessionInfoResponse>>,
-  applyAnswer: (answer: SessionAnswer) => void,
-  { isWatching, isPageActive, setIsLoading }: SessionChecks,
-) {
-  const loadAnswer = useCallback(
-    (): Promise<SessionAnswer> =>
-      getSessionInfo().then(readSessionAnswer, () => UNAVAILABLE_ANSWER),
-    [getSessionInfo],
-  );
-
+/** The input copied or dropped, a closed session ends as any other. */
+function useEndWhenInputGone(isSessionClosed: boolean, end: () => void) {
+  const holdsInput = useHasUnsavedInput();
+  const endRef = useRef(end);
+  endRef.current = end;
   useEffect(() => {
-    setIsLoading(true);
-    void loadAnswer()
-      .then(applyAnswer)
-      .finally(() => setIsLoading(false));
-  }, [loadAnswer, applyAnswer, setIsLoading]);
-
-  useEffect(() => {
-    if (!(isWatching && isPageActive)) return;
-    return watchSession(loadAnswer, applyAnswer);
-  }, [isWatching, isPageActive, loadAnswer, applyAnswer]);
-
-  return useCallback(() => {
-    void loadAnswer().then(applyAnswer);
-  }, [loadAnswer, applyAnswer]);
+    if (isSessionClosed && !holdsInput) endRef.current();
+  }, [isSessionClosed, holdsInput]);
 }
 
 /** How long a session token lasts when the application does not say. */
@@ -126,10 +71,14 @@ export function useWatchedSession(
   const [isPastLifetime, setIsPastLifetime] = useState(false);
   const [isSessionClosed, setIsSessionClosed] = useState(false);
   const [isAccountChanged, setIsAccountChanged] = useState(false);
-  const holdsInput = useHasUnsavedInput();
   // When the admin last said that the session was open
   const confirmedAtRef = useRef(Date.now());
   const userRef = useRef<SessionUser | null>(null);
+  const lastAnswerRef = useRef<LastAnswer | undefined>(undefined);
+  // Read when an answer comes: a new value does not read the session again
+  const lifetimeRef = useRef(lifetimeMs);
+  lifetimeRef.current = lifetimeMs;
+  const { loadAnswer, dropPendingAnswers } = useSessionRequests(getSessionInfo);
 
   const keepUser = useCallback((next: SessionUser | null) => {
     userRef.current = next;
@@ -138,6 +87,7 @@ export function useWatchedSession(
 
   const takeAnswer = useCallback(
     (answer: SessionAnswer, mayChangeAccount: boolean) => {
+      lastAnswerRef.current = { kind: answer.kind, at: Date.now() };
       setIsServerUnreachable(answer.kind === "unavailable");
       if (answer.kind === "signed-in") {
         confirmedAtRef.current = Date.now();
@@ -160,11 +110,11 @@ export function useWatchedSession(
           setIsSessionClosed(false);
           keepUser(null);
         }
-      } else if (Date.now() - confirmedAtRef.current >= lifetimeMs) {
+      } else if (Date.now() - confirmedAtRef.current >= lifetimeRef.current) {
         setIsPastLifetime(true);
       }
     },
-    [keepUser, lifetimeMs],
+    [keepUser],
   );
 
   /** An answer of a check of the session: the account shown is kept. */
@@ -173,34 +123,44 @@ export function useWatchedSession(
     [takeAnswer],
   );
 
-  /** The answer after a sign-in on this page: it may be another account. */
+  /**
+   * The answer after a sign-in on this page: it may be another account. A
+   * check asked before it would bring back the previous state: it is dropped.
+   */
   const applySignIn = useCallback(
-    (answer: SessionAnswer) => takeAnswer(answer, true),
-    [takeAnswer],
+    (answer: SessionAnswer) => {
+      dropPendingAnswers();
+      takeAnswer(answer, true);
+    },
+    [takeAnswer, dropPendingAnswers],
   );
 
-  // The input copied or dropped, the closed session ends as any other
-  useEffect(() => {
-    if (isSessionClosed && !holdsInput) {
-      setIsSessionClosed(false);
-      keepUser(null);
-    }
-  }, [isSessionClosed, holdsInput, keepUser]);
+  useEndWhenInputGone(isSessionClosed, () => {
+    setIsSessionClosed(false);
+    keepUser(null);
+  });
 
-  const checkSession = useSessionChecks(getSessionInfo, applyAnswer, {
+  const checkSession = useSessionChecks(loadAnswer, applyAnswer, {
     isWatching: user !== null || isServerUnreachable,
     isPageActive,
+    lifetimeMs,
+    lastAnswerRef,
+    userRef,
     setIsLoading,
   });
 
-  /** Forgets the session on this page, after a sign out. */
+  /**
+   * Forgets the session on this page, after a sign out: a check on the way
+   * would show the user again (CMP-07).
+   */
   const clearSession = useCallback(() => {
+    dropPendingAnswers();
     setIsServerUnreachable(false);
     setIsPastLifetime(false);
     setIsSessionClosed(false);
     setIsAccountChanged(false);
     keepUser(null);
-  }, [keepUser]);
+  }, [keepUser, dropPendingAnswers]);
 
   return {
     user,

@@ -35,7 +35,8 @@ export const MenuContext = createContext<MenuContext>({
 /**
  * Waits before asking the menu again after a failure: the menu stayed empty
  * until the page was reloaded (ADM-N13). Three tries more, then the page
- * keeps no menu.
+ * keeps no menu until the admin answers again or another account signs in
+ * (CMP-08).
  */
 export const MENU_RETRY_DELAYS_MS = [2_000, 5_000, 15_000];
 
@@ -48,7 +49,7 @@ export const MenuContextProvider: FC<MenuContextProviderProps> = ({
   requestMenu,
   children,
 }) => {
-  const { user } = useSession();
+  const { user, isServerUnreachable } = useSession();
   const { basePath } = useRouter();
   const {
     data: menu,
@@ -92,24 +93,44 @@ export const MenuContextProvider: FC<MenuContextProviderProps> = ({
   // The last loadData: a new requestMenu at each render does not ask again
   const loadDataRef = useRef(loadData);
   loadDataRef.current = loadData;
-  const [failures, setFailures] = useState(0);
+  // A round of tries: the first request, then MENU_RETRY_DELAYS_MS
+  const [{ round, failures }, setTries] = useState({ round: 0, failures: 0 });
+  const hasFailedRef = useRef(false);
 
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tryAgainLater = () => {
+      hasFailedRef.current = true;
       const delay = MENU_RETRY_DELAYS_MS[failures];
       if (!active || delay === undefined) return;
-      timer = setTimeout(() => setFailures(failures + 1), delay);
+      timer = setTimeout(
+        () => setTries({ round, failures: failures + 1 }),
+        delay,
+      );
     };
     loadDataRef.current({}).then((response) => {
       if (response.errorCode) tryAgainLater();
+      else hasFailedRef.current = false;
     }, tryAgainLater);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [failures]);
+  }, [round, failures]);
+
+  // The admin answers again, or another account signs in: a menu that
+  // could not be read is asked again, in a new round of tries (CMP-08)
+  const userId = user?.id;
+  const seenRef = useRef({ isServerUnreachable, userId });
+  useEffect(() => {
+    const seen = seenRef.current;
+    seenRef.current = { isServerUnreachable, userId };
+    const isBack = seen.isServerUnreachable && !isServerUnreachable;
+    if ((isBack || seen.userId !== userId) && hasFailedRef.current) {
+      setTries((tries) => ({ round: tries.round + 1, failures: 0 }));
+    }
+  }, [isServerUnreachable, userId]);
 
   return (
     <MenuContext.Provider

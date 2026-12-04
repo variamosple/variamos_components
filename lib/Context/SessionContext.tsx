@@ -4,6 +4,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useRef,
 } from "react";
 import { usePageVisibility } from "../Hooks/usePageVisibility";
 import type {
@@ -48,9 +49,11 @@ interface SessionContextType {
   isAccountChanged: boolean;
   /**
    * Checks the session now. Call it when a service refuses a request with
-   * 401: an expired session is renewed, an ended one is said.
+   * 401: an expired session is renewed, an ended one is said. Resolves to
+   * true when the session is open for the account shown: the refused
+   * request can then be sent again, once (CMP-17).
    */
-  checkSession: () => void;
+  checkSession: () => Promise<boolean>;
   /**
    * Signs in with a password. When the account has a second factor, the
    * answer has `data.mfaRequired`, no session is open yet, and the code goes
@@ -132,6 +135,9 @@ export const SessionProvider: FC<SessionProviderProps> = ({
   const { user, isLoading, setIsLoading, applySignIn, clearSession, ...state } =
     useWatchedSession(getSessionInfo, isPageActive, sessionLifetimeMs);
   const isAuthenticated = user !== null;
+  // Cleared with the page: no state is set after it is gone (CMP-07)
+  const clearTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(clearTimerRef.current), []);
 
   // The session lives in the admin cookie: a token kept by an older
   // version is removed
@@ -167,7 +173,8 @@ export const SessionProvider: FC<SessionProviderProps> = ({
         forgetGuest();
         publishNavigation(loginUrl);
 
-        setTimeout(clearSession, 200);
+        clearTimeout(clearTimerRef.current);
+        clearTimerRef.current = setTimeout(clearSession, 200);
         return true;
       },
       () => false,
