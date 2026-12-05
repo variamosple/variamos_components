@@ -4,7 +4,7 @@ What an application changes when it updates the package. The changes of each ver
 
 ## 0.15 to 0.16
 
-Nothing is required for an application that uses the package as the README shows. Check these points:
+Nothing is required for an application that uses the package as the README shows, except point 8 when the `navigate` of the application relies on `isAbsoluteUrl`. Check these points:
 
 1. **Imports**: the package declares `exports`. Import from `@variamosple/variamos-components`; the paths under `dist/` (`.../dist/Model/ResponseModel.js`, with or without `.js`) still resolve. Any other deep path (`lib/`, `src/`) is refused by Vite, webpack 5 and Node.
 2. **Menus and routes**: an empty `allowedRoles` or `allowedPermissions` now asks nothing. An entry with `allowedRoles: []` and permissions was hidden from everyone; it is now shown to the users who have one of the permissions. Look for `allowedRoles: []` in the menus of the application (the admin of VariaMos uses only `allowedPermissions`).
@@ -13,7 +13,28 @@ Nothing is required for an application that uses the package as the README shows
 5. **`redirectTo`** of the sign-in page is encoded once (it was encoded twice). A sign-in page that decoded it twice by hand should decode it once; `URLSearchParams` does it.
 6. **Bootstrap**: `bootstrap` 5 is an optional peer dependency. An application that loads the CSS from a CDN needs nothing; one that installs `bootstrap` gets a warning from npm if its version is not 5.
 7. **`Header` without `NotificationProvider`** no longer throws; an application that added a provider only for the header may remove it if it shows no notification.
+8. **`isAbsoluteUrl`** is `true` for `http:` and `https:` addresses only. It was `true` for any `scheme://host`, `javascript://x` included. An application whose `navigate` opens with `window.open` what `isAbsoluteUrl` accepts and routes the rest now routes another scheme in the router: `javascript://x%0a…` becomes a route of a hash router. Nothing runs, but nothing says that the address was refused either. The library refuses another scheme only in the redirects it asks for (sign-in page, `redirect` of the admin). The header gives the address of a menu entry, which comes from the admin, to the `navigate` of the application as it is, and so do the `variamosNavigate` events: that `navigate` must refuse the other schemes itself (`mailto:` included). The admin of VariaMos does since its update to 0.16:
 
-## From 0.0.x
+   ```ts
+   /** A scheme other than http(s): "javascript:", "data:", "mailto:"... */
+   const OTHER_SCHEME = /^(?!https?:)[a-z][a-z\d+.-]*:/i;
 
-An application still on 0.0.x (the PLE, the laboratory and the languages front end use 0.0.23) skips all the versions of the README. The main points: the session is the httpOnly cookie of the admin (0.4.0: requests send `credentials: "include"`, no token in `localStorage`); `getSessionInfo` resolves with the status of the admin as `errorCode` (0.7.0); `requestSignInAsGuest(guestId, guestSecret)` sends both (0.15.0); `NotificationProvider` takes `adminApiUrl` for the notification token (0.15.0). Update to 0.16 in one step, and read the README from 0.2 on.
+   const navigateTo = (url: string, options?: { replace?: boolean; target?: string }) => {
+     if (OTHER_SCHEME.test(url.trim())) {
+       console.warn("Navigation refused: not a web address");
+       return;
+     }
+     // then as before: isAbsoluteUrl(url) and another site: window.open; otherwise navigate
+   };
+   ```
+
+## From 0.0.x to 0.16
+
+For the PLE, the Laboratory and the Languages front end (`^0.0.23`, react-scripts 5, TypeScript 4.9). Checked on a copy of their `main` of 2026-12-05: with 0.16.0, `tsc --noEmit` and `react-scripts build` pass without a change of code.
+
+1. **Update**: `npm install @variamosple/variamos-components@^0.16.0`. The peer dependencies are already met (React 18, `react-bootstrap` 2, `react-bootstrap-icons` 1); `bootstrap` is optional, the CSS from a CDN is enough. The import `@variamosple/variamos-components/dist/Context/SessionContext` of the Laboratory still resolves, to the same module as the package: better import `useSession` from the package itself.
+2. **Session, in production: nothing to change.** The session is the httpOnly `authToken` cookie of the admin; keep `withCredentials: true` on every axios client. `SessionProvider` removes the `authToken` that 0.0.x kept in `localStorage`, so the interceptors that add `Authorization: Bearer` from that storage send nothing any more: remove them. In production they already sent nothing, as the admin gives the token in the cookie only.
+3. **Session, in local development**: a front end run alone on `localhost` against the admin of production received the token in the address (`?authToken=`, a temporary exception of the admin until 2027-01-31) and 0.0.x kept it in `localStorage`. 0.16 removes it from the address without keeping it: such a front end has no session on the services. Run it in the development kit (`variamos_dev_kit`: `./kit up`, then `./kit dev ple|languages-ui|laboratory-ui PORT` for hot reload), where the front ends and the admin share one origin and its cookie.
+4. **Navigation**: the `RouterProvider` of the three front ends calls `isAbsoluteUrl`, which accepts `http(s)` only (point 8 above). Add the refusal of the other schemes to its `navigateTo`.
+5. **Nothing else to change**: `getSessionInfo` and `requestLogout` already resolve with the body of the admin (its `errorCode` on 401 and 403); the sign-in page and its `redirectTo` are those of the admin. `checkSession`, `requestSignInAsGuest`, `NotificationProvider`, `ProtectedRoute` and `allowedRoles` are not used by these front ends.
+6. **What users see** (README, from 0.7.0 on): when the admin does not answer, the page stays with a banner instead of going to the sign-in page; past the lifetime of the token without an answer, the page becomes read only and keeps its input; a page whose session ended goes to the sign-in page with `reason=session-expired`; the texts of the components follow `<html lang>` (en, es, fr).
