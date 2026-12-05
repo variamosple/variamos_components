@@ -143,37 +143,73 @@ export const notificationOf = (
 
 type ServiceNotification = ReturnType<typeof notificationOf>;
 
+/** How the fake service differs from the current one. */
+export interface FakeNotificationServiceOptions {
+  /** A service older than GET /notifications/counts: it answers 404. */
+  withoutCounts?: boolean;
+  /** The list answers this status (500, 401...) until `recover()`. */
+  listStatus?: number;
+}
+
 /**
- * A notification service in memory, behind fetch: the folders, the
- * preferences, and the calls received ("PATCH /n-1/read"...).
+ * A notification service in memory, behind fetch: the folders, paged by
+ * `page` and `limit` as the service does, their counts, the preferences,
+ * and the calls received ("PATCH /n-1/read"...).
  */
 export function fakeNotificationService(
   inbox: ServiceNotification[],
   trash: ServiceNotification[] = [],
+  { withoutCounts = false, listStatus }: FakeNotificationServiceOptions = {},
 ) {
   const calls: string[] = [];
+  let failing = listStatus;
   let preferences = {
     emailEnabled: true,
     inAppEnabled: true,
     mutedEventTypes: [] as string[],
   };
   const json = (body: unknown) => Promise.resolve(Response.json(body));
+  const status = (code: number) =>
+    Promise.resolve(new Response(null, { status: code }));
+  const pageOf = (folder: ServiceNotification[], url: URL) => {
+    const page = Number(url.searchParams.get("page") ?? "1");
+    const limit = Number(url.searchParams.get("limit") ?? "10");
+    return folder.slice((page - 1) * limit, page * limit);
+  };
+
+  const listAnswer = (url: URL) => {
+    if (failing) return status(failing);
+    const folder = url.searchParams.get("folder") === "trash" ? trash : inbox;
+    return json(pageOf(folder, url));
+  };
+  const countsAnswer = () =>
+    withoutCounts
+      ? status(404)
+      : json({
+          unread: inbox.filter((item) => !item.isRead).length,
+          inbox: inbox.length,
+          trash: trash.length,
+        });
+  const preferencesAnswer = (method: string, body: unknown) => {
+    if (method === "PATCH") {
+      preferences = { ...preferences, ...JSON.parse(String(body)) };
+    }
+    return json(preferences);
+  };
 
   const fetchImpl = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const path = url.pathname.replace(/^\/notifications/, "");
     const method = init?.method ?? "GET";
     calls.push(`${method} ${path}${url.search}`);
-    if (method === "GET" && path === "") {
-      return json(url.searchParams.get("folder") === "trash" ? trash : inbox);
-    }
-    if (path === "/preferences") {
-      if (method === "PATCH") {
-        preferences = { ...preferences, ...JSON.parse(String(init?.body)) };
-      }
-      return json(preferences);
-    }
-    return Promise.resolve(new Response(null, { status: 204 }));
+    if (method === "GET" && path === "") return listAnswer(url);
+    if (method === "GET" && path === "/counts") return countsAnswer();
+    if (path === "/preferences") return preferencesAnswer(method, init?.body);
+    return status(204);
   });
-  return { fetchImpl, calls };
+  /** The list answers again. */
+  const recover = () => {
+    failing = undefined;
+  };
+  return { fetchImpl, calls, recover };
 }

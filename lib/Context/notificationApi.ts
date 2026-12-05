@@ -17,6 +17,16 @@ export interface UserNotificationPreferences {
 
 export type NotificationFolder = "inbox" | "trash";
 
+/**
+ * How many notifications the user has, whatever page is loaded: the unread
+ * ones of the inbox, the inbox and the trash (`GET /notifications/counts`).
+ */
+export interface NotificationCounts {
+  unread: number;
+  inbox: number;
+  trash: number;
+}
+
 const recordOf = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null
     ? Object.fromEntries(Object.entries(value))
@@ -65,6 +75,21 @@ export function preferencesOf(
     inAppEnabled,
     mutedEventTypes: muted.filter((type) => typeof type === "string"),
   };
+}
+
+const countOf = (value: unknown): number | null => {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0
+    ? value
+    : null;
+};
+
+/** The counts sent by the service, or null if one is missing. */
+export function countsOf(value: unknown): NotificationCounts | null {
+  const unread = countOf(fieldOf(value, "unread"));
+  const inbox = countOf(fieldOf(value, "inbox"));
+  const trash = countOf(fieldOf(value, "trash"));
+  if (unread === null || inbox === null || trash === null) return null;
+  return { unread, inbox, trash };
 }
 
 export interface NotificationApiOptions {
@@ -127,6 +152,10 @@ export function createNotificationApi({
       return data
         .map(notificationItemOf)
         .filter((item): item is NotificationItem => item !== null);
+    },
+    /** Null when the service refuses, or is older than this route. */
+    async counts(): Promise<NotificationCounts | null> {
+      return countsOf(await readJson(await send("/counts")));
     },
     async markAsRead(id: string): Promise<boolean> {
       return (await send(`/${id}/read`, "PATCH")) !== null;

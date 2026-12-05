@@ -27,11 +27,34 @@ const isFolder = (key: string | null): key is Folder =>
 interface NotificationListProps {
   folder: Folder;
   isLoading: boolean;
+  isLoadingMore: boolean;
+  hasMore: boolean;
+  loadFailed: boolean;
   notifications: NotificationItem[];
   onMarkAsRead: (id: string) => void;
   onDelete: (id: string) => void;
   onRestore: (id: string) => void;
+  onLoadMore: () => void;
+  onRetry: () => void;
 }
+
+/** Shown when the service refuses the list or cannot be reached (CMP-04). */
+export const LOAD_FAILED =
+  "Notifications could not be loaded. Check your connection, then try again.";
+
+/** Said when the last load failed, above what was loaded before. */
+const LoadFailed: React.FC<{ onRetry: () => void }> = ({ onRetry }) => (
+  <Alert
+    variant="danger"
+    role="alert"
+    className="mx-3 mb-3 py-2 small d-flex justify-content-between align-items-center gap-2"
+  >
+    <span>{LOAD_FAILED}</span>
+    <Button variant="outline-danger" size="sm" onClick={onRetry}>
+      Retry
+    </Button>
+  </Alert>
+);
 
 /** Said in the trash: TrashPurgeJob of the service deletes them. */
 export const TRASH_RETENTION_NOTE =
@@ -40,10 +63,15 @@ export const TRASH_RETENTION_NOTE =
 const NotificationList: React.FC<NotificationListProps> = ({
   folder,
   isLoading,
+  isLoadingMore,
+  hasMore,
+  loadFailed,
   notifications,
   onMarkAsRead,
   onDelete,
   onRestore,
+  onLoadMore,
+  onRetry,
 }) => {
   const retention =
     folder === "trash" ? (
@@ -51,7 +79,9 @@ const NotificationList: React.FC<NotificationListProps> = ({
         {TRASH_RETENTION_NOTE}
       </p>
     ) : null;
-  if (isLoading) {
+  const failure = loadFailed ? <LoadFailed onRetry={onRetry} /> : null;
+  // A folder shown before stays while it is loaded again
+  if (isLoading && notifications.length === 0) {
     return (
       <div className="text-center py-5">
         <Spinner animation="border" variant="primary" />
@@ -59,6 +89,7 @@ const NotificationList: React.FC<NotificationListProps> = ({
     );
   }
   if (notifications.length === 0) {
+    if (failure) return failure;
     return (
       <div className="text-center py-5 text-muted">
         <p className="mb-0">
@@ -71,24 +102,47 @@ const NotificationList: React.FC<NotificationListProps> = ({
     );
   }
   return (
-    <div className="px-3">
-      {retention}
-      {notifications.map((item) => (
-        <NotificationCard
-          key={item.id}
-          item={item}
-          inInbox={folder === "inbox"}
-          onMarkAsRead={onMarkAsRead}
-          onDelete={onDelete}
-          onRestore={onRestore}
-        />
-      ))}
-    </div>
+    <>
+      {failure}
+      <div className="px-3">
+        {retention}
+        <ul className="list-unstyled mb-0">
+          {notifications.map((item) => (
+            <li key={item.id}>
+              <NotificationCard
+                item={item}
+                inInbox={folder === "inbox"}
+                onMarkAsRead={onMarkAsRead}
+                onDelete={onDelete}
+                onRestore={onRestore}
+              />
+            </li>
+          ))}
+        </ul>
+        {hasMore ? (
+          <div className="text-center pb-3">
+            <Button
+              variant="outline-primary"
+              size="sm"
+              onClick={onLoadMore}
+              disabled={isLoadingMore}
+            >
+              {isLoadingMore ? (
+                <Spinner animation="border" size="sm" className="me-2" />
+              ) : null}
+              Load more
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    </>
   );
 };
 
 interface FolderActionsProps {
   folder: Folder;
+  /** How many notifications the trash holds, when the service said it. */
+  trashCount: number | null;
   onMarkAllAsRead: () => void;
   onEmptyTrash: () => void;
 }
@@ -97,9 +151,21 @@ interface FolderActionsProps {
 export const EMPTY_TRASH_QUESTION =
   "Delete every notification in the trash for good? This cannot be undone.";
 
+/**
+ * The question before emptying the trash, with the number of notifications
+ * deleted: the drawer shows one page of them only (CMP-03).
+ */
+export function emptyTrashQuestionOf(trashCount: number | null): string {
+  if (trashCount === null) return EMPTY_TRASH_QUESTION;
+  const what =
+    trashCount === 1 ? "the notification" : `the ${trashCount} notifications`;
+  return `Delete ${what} in the trash for good? This cannot be undone.`;
+}
+
 /** What applies to the whole folder shown. */
 const FolderActions: React.FC<FolderActionsProps> = ({
   folder,
+  trashCount,
   onMarkAllAsRead,
   onEmptyTrash,
 }) => {
@@ -129,7 +195,7 @@ const FolderActions: React.FC<FolderActionsProps> = ({
       )}
       <ConfirmationModal
         show={isConfirming}
-        message={EMPTY_TRASH_QUESTION}
+        message={emptyTrashQuestionOf(trashCount)}
         confirmLabel="Empty Trash"
         confirmButtonVariant="danger"
         onCancel={() => setIsConfirming(false)}
@@ -142,15 +208,50 @@ const FolderActions: React.FC<FolderActionsProps> = ({
   );
 };
 
+interface FolderTabsProps {
+  folder: Folder;
+  onSelect: (folder: Folder) => void;
+}
+
+/** The tabs of the inbox and the trash. */
+const FolderTabs: React.FC<FolderTabsProps> = ({ folder, onSelect }) => (
+  <Nav
+    variant="tabs"
+    activeKey={folder}
+    onSelect={(key) => {
+      if (isFolder(key)) onSelect(key);
+    }}
+    className="px-3 pt-2 bg-light border-bottom"
+  >
+    <Nav.Item>
+      <Nav.Link eventKey="inbox" className="d-flex align-items-center">
+        <Inbox className="me-2" />
+        Inbox
+      </Nav.Link>
+    </Nav.Item>
+    <Nav.Item>
+      <Nav.Link eventKey="trash" className="d-flex align-items-center">
+        <Trash className="me-2" />
+        Trash
+      </Nav.Link>
+    </Nav.Item>
+  </Nav>
+);
+
 export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   show,
   onClose,
 }) => {
   const {
     notifications,
+    counts,
     isLoading,
+    isLoadingMore,
+    hasMore,
+    loadFailed,
     isOffline,
     fetchNotifications,
+    loadMore,
     markAsRead,
     markAllAsRead,
     emptyTrash,
@@ -216,34 +317,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           </div>
         ) : (
           <>
-            {/* Nav tabs for Inbox vs Trash */}
-            <Nav
-              variant="tabs"
-              activeKey={activeFolder}
-              onSelect={(key) => {
-                if (isFolder(key)) setActiveFolder(key);
-              }}
-              className="px-3 pt-2 bg-light border-bottom"
-            >
-              <Nav.Item>
-                <Nav.Link
-                  eventKey="inbox"
-                  className="d-flex align-items-center"
-                >
-                  <Inbox className="me-2" />
-                  Inbox
-                </Nav.Link>
-              </Nav.Item>
-              <Nav.Item>
-                <Nav.Link
-                  eventKey="trash"
-                  className="d-flex align-items-center"
-                >
-                  <Trash className="me-2" />
-                  Trash
-                </Nav.Link>
-              </Nav.Item>
-            </Nav>
+            <FolderTabs folder={activeFolder} onSelect={setActiveFolder} />
 
             {isOffline ? (
               <Alert
@@ -258,6 +332,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
             {notifications.length > 0 ? (
               <FolderActions
                 folder={activeFolder}
+                trashCount={counts?.trash ?? null}
                 onMarkAllAsRead={() => void markAllAsRead()}
                 onEmptyTrash={() => void emptyTrash()}
               />
@@ -268,10 +343,15 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
               <NotificationList
                 folder={activeFolder}
                 isLoading={isLoading}
+                isLoadingMore={isLoadingMore}
+                hasMore={hasMore}
+                loadFailed={loadFailed}
                 notifications={notifications}
                 onMarkAsRead={(id) => void markAsRead(id)}
                 onDelete={(id) => void deleteNotification(id)}
                 onRestore={(id) => void restoreNotification(id)}
+                onLoadMore={() => void loadMore()}
+                onRetry={() => void fetchNotifications(activeFolder)}
               />
             </div>
           </>

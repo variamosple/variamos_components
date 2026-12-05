@@ -2,6 +2,15 @@
 
 What an application changes when it updates the package. The changes of each version are listed in the README.
 
+## 0.16 to 0.17
+
+Nothing is required: `useNotifications()` gives more, and nothing it gave changes of type. Check these points:
+
+1. **Service of the notifications**: the bell reads its count from `GET /notifications/counts` of variamos_ms_notifications (EV-156). Deploy that version of the service first, or keep an older one: its 404 leaves the count of the first page, as in 0.16. The calls go through the same access token and the same rate limit (120 per minute and per user); the drawer asks the counts once per opening or change of folder.
+2. **Tests of the application** that mock `useNotifications()` with a full object of its type add the new fields: `counts: null`, `hasMore: false`, `isLoadingMore: false`, `loadFailed: false`, `loadMore: vi.fn()`. A test that finds the bell by its name `"Notifications"` finds it while nothing is unread; with unread notifications, its name is `"Notifications, 3 unread"`: look for `/^Notifications/`.
+3. **`fetchNotifications(folder, page, limit)`** keeps its signature. Page 1 replaces the list of the folder and loads the counts again; a next page is added to the list instead of replacing it.
+4. **Notification texts**: a template that used a variable with a dot (`{{a.b}}`) shows it as it is; no template of VariaMos does. A missing variable shows nothing instead of `{{name}}`.
+
 ## 0.15 to 0.16
 
 Nothing is required for an application that uses the package as the README shows, except point 8 when the `navigate` of the application relies on `isAbsoluteUrl`. Check these points:

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   axeViolations,
+  type FakeNotificationServiceOptions,
   fakeNotificationService,
   notificationOf,
   renderWithContexts,
@@ -10,8 +11,9 @@ import {
 } from "../../../test/renderWithContexts";
 import { NotificationBell } from "./NotificationBell";
 import {
-  EMPTY_TRASH_QUESTION,
+  emptyTrashQuestionOf,
   LIVE_UPDATES_PAUSED,
+  LOAD_FAILED,
   NotificationDrawer,
   TRASH_RETENTION_NOTE,
 } from "./NotificationDrawer";
@@ -33,14 +35,18 @@ const fire = (event: string, ...args: unknown[]) =>
 
 const SERVICE = "https://notifications.example.test";
 
+/** The bell, whatever count its name says. */
+const bell = () => screen.getByRole("button", { name: /^Notifications(,|$)/ });
+
 const openDrawer = async (
   inbox = [
     notificationOf("n-1", "Smart home"),
     notificationOf("n-2", "Robots", true),
   ],
   trash = [notificationOf("n-3", "Old project", true)],
+  options: FakeNotificationServiceOptions = {},
 ) => {
-  const service = fakeNotificationService(inbox, trash);
+  const service = fakeNotificationService(inbox, trash, options);
   vi.stubGlobal("fetch", service.fetchImpl);
   const user = userOf();
   renderWithContexts(
@@ -55,13 +61,21 @@ const openDrawer = async (
   await waitFor(() =>
     expect(service.calls).toContain("GET ?page=1&limit=10&folder=inbox"),
   );
-  if (inbox.length > 0) {
+  if (options.listStatus) {
+    await within(drawer).findByText(LOAD_FAILED);
+  } else if (inbox.length > 0) {
     await within(drawer).findAllByText(/has been created/);
   } else {
     await within(drawer).findByText("Your inbox is empty!");
   }
-  return { drawer, calls: service.calls };
+  return { drawer, calls: service.calls, recover: service.recover };
 };
+
+/** n notifications of the inbox, the first `unread` of them unread. */
+const inboxOf = (n: number, unread = n) =>
+  Array.from({ length: n }, (_, index) =>
+    notificationOf(`n-${index + 1}`, `Project ${index + 1}`, index >= unread),
+  );
 
 describe("NotificationDrawer", () => {
   beforeEach(() => {
@@ -78,7 +92,7 @@ describe("NotificationDrawer", () => {
     ).toBeInTheDocument();
     expect(within(drawer).getByText(/'Robots'/)).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Notifications" }),
+      screen.getByRole("button", { name: "Notifications, 1 unread" }),
     ).toHaveTextContent("1");
   });
 
@@ -98,9 +112,8 @@ describe("NotificationDrawer", () => {
     );
     await waitFor(() => expect(calls).toContain("PATCH /read-all"));
     expect(within(drawer).queryByTitle("Mark as read")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Notifications" }),
-    ).not.toHaveTextContent(/\d/);
+    expect(bell()).toHaveAccessibleName("Notifications");
+    expect(bell()).not.toHaveTextContent(/\d/);
   });
 
   it("moves a notification to the trash", async () => {
@@ -130,8 +143,9 @@ describe("NotificationDrawer", () => {
     await userEvent.click(
       within(drawer).getByRole("button", { name: "Empty Trash" }),
     );
+    // The service counts one notification in the trash
     const confirm = await screen.findByRole("dialog", {
-      name: EMPTY_TRASH_QUESTION,
+      name: "Delete the notification in the trash for good? This cannot be undone.",
     });
     expect(calls).not.toContain("DELETE /trash");
     await userEvent.click(
@@ -150,16 +164,15 @@ describe("NotificationDrawer", () => {
     await userEvent.click(
       within(drawer).getByRole("button", { name: "Empty Trash" }),
     );
-    const confirm = await screen.findByRole("dialog", {
-      name: EMPTY_TRASH_QUESTION,
-    });
+    const question = emptyTrashQuestionOf(1);
+    const confirm = await screen.findByRole("dialog", { name: question });
     await userEvent.click(
       within(confirm).getByRole("button", { name: "Cancel" }),
     );
 
     await waitFor(() =>
       expect(
-        screen.queryByRole("dialog", { name: EMPTY_TRASH_QUESTION }),
+        screen.queryByRole("dialog", { name: question }),
       ).not.toBeInTheDocument(),
     );
     expect(calls).not.toContain("DELETE /trash");
@@ -171,8 +184,7 @@ describe("NotificationDrawer", () => {
       [notificationOf("n-1", "Smart home")],
       [notificationOf("n-3", "Old project")],
     );
-    const bell = screen.getByRole("button", { name: "Notifications" });
-    expect(bell).toHaveTextContent("1");
+    expect(bell()).toHaveTextContent("1");
     await openTrash(drawer);
     expect(
       within(drawer).queryByTitle("Move to trash"),
@@ -182,7 +194,8 @@ describe("NotificationDrawer", () => {
 
     await waitFor(() => expect(calls).toContain("PATCH /n-3/restore"));
     expect(within(drawer).queryByText(/Old project/)).not.toBeInTheDocument();
-    expect(bell).toHaveTextContent("2");
+    expect(bell()).toHaveAccessibleName("Notifications, 2 unread");
+    expect(bell()).toHaveTextContent("2");
   });
 
   it("offers no restore in the inbox", async () => {
@@ -202,9 +215,105 @@ describe("NotificationDrawer", () => {
     fire("notification", notificationOf("n-9", "Live one"));
 
     expect(await within(drawer).findByText(/'Live one'/)).toBeInTheDocument();
+    expect(bell()).toHaveTextContent("1");
+  });
+
+  it("keeps a notification received live out of the trash shown (CMP-04)", async () => {
+    const { drawer } = await openDrawer();
+    await openTrash(drawer);
+
+    fire("notification", notificationOf("n-9", "Live one"));
+
+    await waitFor(() =>
+      expect(bell()).toHaveAccessibleName("Notifications, 2 unread"),
+    );
+    expect(within(drawer).queryByText(/'Live one'/)).not.toBeInTheDocument();
+    expect(within(drawer).queryByTitle("Mark as read")).not.toBeInTheDocument();
+  });
+
+  it("shows the unread count of the service beyond the first page (CMP-03)", async () => {
+    const { drawer, calls } = await openDrawer(inboxOf(35, 25));
+
+    await waitFor(() =>
+      expect(bell()).toHaveAccessibleName("Notifications, 25 unread"),
+    );
+    expect(bell()).toHaveTextContent("25");
+    expect(within(drawer).getAllByRole("article")).toHaveLength(10);
+
+    const more = () =>
+      within(drawer).getByRole("button", { name: "Load more" });
+    await userEvent.click(more());
+    await waitFor(() =>
+      expect(within(drawer).getAllByRole("article")).toHaveLength(20),
+    );
+    expect(calls).toContain("GET ?page=2&limit=10&folder=inbox");
+    await userEvent.click(more());
+    await userEvent.click(
+      await within(drawer).findByRole("button", { name: "Load more" }),
+    );
+    await waitFor(() =>
+      expect(within(drawer).getAllByRole("article")).toHaveLength(35),
+    );
+    // 35 of 35: the service counts no more
     expect(
-      screen.getByRole("button", { name: "Notifications" }),
-    ).toHaveTextContent("1");
+      within(drawer).queryByRole("button", { name: "Load more" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("counts the first page with a service older than its counts", async () => {
+    const { drawer, calls } = await openDrawer(inboxOf(12), [], {
+      withoutCounts: true,
+    });
+
+    await waitFor(() => expect(calls).toContain("GET /counts"));
+    expect(bell()).toHaveAccessibleName("Notifications, 10 unread");
+    // A full page may have a next one
+    await userEvent.click(
+      within(drawer).getByRole("button", { name: "Load more" }),
+    );
+    await waitFor(() =>
+      expect(within(drawer).getAllByRole("article")).toHaveLength(12),
+    );
+    expect(
+      within(drawer).queryByRole("button", { name: "Load more" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says when the service refuses the list, and loads it again (CMP-04)", async () => {
+    const { drawer, recover } = await openDrawer(undefined, undefined, {
+      listStatus: 500,
+    });
+
+    expect(within(drawer).getByRole("alert")).toHaveTextContent(LOAD_FAILED);
+    expect(
+      within(drawer).queryByText("Your inbox is empty!"),
+    ).not.toBeInTheDocument();
+
+    recover();
+    await userEvent.click(
+      within(drawer).getByRole("button", { name: "Retry" }),
+    );
+
+    expect(await within(drawer).findByText(/Smart home/)).toBeInTheDocument();
+    expect(within(drawer).queryByText(LOAD_FAILED)).not.toBeInTheDocument();
+  });
+
+  it("names each card by its title, and its buttons", async () => {
+    const { drawer } = await openDrawer();
+
+    const [unread, read] = within(drawer).getAllByRole("article");
+    expect(unread).toHaveAccessibleName("Project Created, unread");
+    expect(read).toHaveAccessibleName("Project Created");
+    expect(
+      within(unread as HTMLElement).getByRole("button", {
+        name: "Mark as read",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(read as HTMLElement).getByRole("button", {
+        name: "Move to trash",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("says when live updates stop, and loads the folder again once back", async () => {

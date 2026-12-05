@@ -3,6 +3,7 @@ import example from "./notification-realtime.example.json" with {
   type: "json",
 };
 import {
+  countsOf,
   createNotificationApi,
   notificationItemOf,
   preferencesOf,
@@ -223,5 +224,36 @@ describe("a refused access token (CMP-18)", () => {
     await expect(api.markAsRead("n-1")).resolves.toBe(false);
     expect(onUnauthorized).not.toHaveBeenCalled();
     expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+});
+
+describe("counts (CMP-03)", () => {
+  it("reads the counts of the service", async () => {
+    const fetchImpl = vi.fn(() => json({ unread: 25, inbox: 35, trash: 4 }));
+
+    await expect(apiWith(fetchImpl).counts()).resolves.toEqual({
+      unread: 25,
+      inbox: 35,
+      trash: 4,
+    });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://notifications.test/notifications/counts",
+      expect.anything(),
+    );
+  });
+
+  it("gives null for a service older than the route (404)", async () => {
+    await expect(
+      apiWith(() => json({ message: "Not Found" }, 404)).counts(),
+    ).resolves.toBeNull();
+  });
+
+  it.each([
+    ["a missing count", { unread: 1, inbox: 2 }],
+    ["a count as text", { unread: "1", inbox: 2, trash: 0 }],
+    ["a negative count", { unread: -1, inbox: 2, trash: 0 }],
+    ["a fraction", { unread: 1.5, inbox: 2, trash: 0 }],
+  ])("refuses counts with %s", (_label, body) => {
+    expect(countsOf(body)).toBeNull();
   });
 });

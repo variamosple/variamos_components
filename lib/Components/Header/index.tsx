@@ -93,7 +93,10 @@ export const Header: FC<HeaderProps> = ({
               <Navbar.Collapse id={menuId}>
                 <Nav className="me-auto">
                   {items.map((item) => (
-                    <MenuItemComponent key={item.title} {...item} />
+                    <MenuItemComponent
+                      key={`${item.title}|${item.location ?? ""}`}
+                      {...item}
+                    />
                   ))}
                 </Nav>
               </Navbar.Collapse>

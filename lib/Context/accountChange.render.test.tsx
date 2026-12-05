@@ -237,8 +237,12 @@ describe("the notification token follows the account (CMP-01)", () => {
     const afterSignIn = bearers.length;
     await userEvent.click(screen.getByRole("button", { name: "Load" }));
 
+    // The list and its counts: each with the token of the new account
     await waitFor(() =>
-      expect(bearers.slice(afterSignIn)).toEqual(["Bearer token-of-grace"]),
+      expect(bearers.slice(afterSignIn)).toEqual([
+        "Bearer token-of-grace",
+        "Bearer token-of-grace",
+      ]),
     );
     expect(sockets[0]?.disconnect).toHaveBeenCalledWith();
   });

@@ -13,6 +13,8 @@ const NOT_EXPORTS = new Set([
   "isAccountChanged",
   "isServerUnreachable",
   "isOffline",
+  "isLoadingMore",
+  "hasMore",
   "openReportBugModal",
   "VARIAMOS_JWT_EXP_IN_SECONDS",
   "VITE_ADMIN_API_URL",
