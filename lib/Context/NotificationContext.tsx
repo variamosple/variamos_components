@@ -14,6 +14,7 @@ import {
 } from "./notificationAccessToken";
 import {
   createNotificationApi,
+  type NotificationCounts,
   type NotificationItem,
   type UserNotificationPreferences,
 } from "./notificationApi";
@@ -26,25 +27,49 @@ import {
 } from "./useNotificationState";
 
 export type {
+  NotificationCounts,
   NotificationItem,
   UserNotificationPreferences,
 } from "./notificationApi";
 
 interface NotificationContextType {
+  /** The notifications loaded of the folder shown (inbox or trash). */
   notifications: NotificationItem[];
+  /**
+   * The unread notifications of the inbox, counted by the service whatever
+   * page is loaded (CMP-03); from the first page with an older service.
+   */
   unreadCount: number;
+  /** The counts of the service; null until it answers, or when too old. */
+  counts: NotificationCounts | null;
   preferences: UserNotificationPreferences | null;
+  /** The first page of the folder shown is on its way. */
   isLoading: boolean;
+  /** The next page of the folder shown is on its way. */
+  isLoadingMore: boolean;
+  /** The folder shown has more notifications than the pages loaded. */
+  hasMore: boolean;
+  /**
+   * The last load of the folder shown failed (refused, no network): the
+   * drawer says so instead of showing an empty folder (CMP-04).
+   */
+  loadFailed: boolean;
   /**
    * The live updates are down (no network, service restarting): the list
    * is loaded again once the socket is back (ADM-N11).
    */
   isOffline: boolean;
+  /**
+   * Shows a folder: page 1 (the default) replaces its list and loads the
+   * counts again, a next page is added to it.
+   */
   fetchNotifications: (
     folder?: "inbox" | "trash",
     page?: number,
     limit?: number,
   ) => Promise<void>;
+  /** Adds the next page of the folder shown. */
+  loadMore: () => Promise<void>;
   markAsRead: (id: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
   emptyTrash: () => Promise<void>;
@@ -115,7 +140,10 @@ export const NotificationProvider: FC<NotificationProviderProps> = ({
     [apiUrl, userId, tokenProvider],
   );
   const list = useNotificationList(api);
-  const changes = useNotificationChanges({ api, ...list });
+  const changes = useNotificationChanges({
+    api,
+    dispatch: list.dispatch,
+  });
   const { preferences, fetchPreferences, updatePreferences, clearPreferences } =
     useNotificationPreferences(api);
   const { fetchNotifications, refresh, receive, clear } = list;
@@ -155,26 +183,20 @@ export const NotificationProvider: FC<NotificationProviderProps> = ({
     clearPreferences,
   ]);
 
-  const { notifications, unreadCount, isLoading } = list;
+  const { view } = list;
   const value = useMemo(
     () => ({
-      notifications,
-      unreadCount,
+      ...view,
       preferences,
-      isLoading,
       isOffline,
-      fetchNotifications,
       ...changes,
       fetchPreferences,
       updatePreferences,
     }),
     [
-      notifications,
-      unreadCount,
+      view,
       preferences,
-      isLoading,
       isOffline,
-      fetchNotifications,
       changes,
       fetchPreferences,
       updatePreferences,

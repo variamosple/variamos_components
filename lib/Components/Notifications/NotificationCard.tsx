@@ -1,4 +1,4 @@
-import type { FC } from "react";
+import { type FC, useId } from "react";
 import { Button } from "react-bootstrap";
 import {
   ArrowCounterclockwise,
@@ -23,7 +23,10 @@ const formatTime = (dateStr: string) =>
     minute: "2-digit",
   });
 
-const ICON_STYLE = { boxShadow: "none" };
+// A target of 24 px at least (WCAG 2.5.8), whatever the size of the icon
+const ICON_STYLE = { boxShadow: "none", minWidth: "24px", minHeight: "24px" };
+const ICON_CLASS =
+  "p-1 border-0 d-flex align-items-center justify-content-center";
 
 export const NotificationCard: FC<NotificationCardProps> = ({
   item,
@@ -34,9 +37,12 @@ export const NotificationCard: FC<NotificationCardProps> = ({
 }) => {
   const { title, body } = notificationTextOf(item);
   const isUnread = inInbox && !item.isRead;
+  // The card is an article named by its title (CMP-11)
+  const titleId = useId();
 
   return (
-    <div
+    <article
+      aria-labelledby={titleId}
       className={`p-3 mb-2 rounded border shadow-sm ${
         isUnread ? "bg-white border-primary-subtle" : "bg-white border-light"
       }`}
@@ -48,12 +54,16 @@ export const NotificationCard: FC<NotificationCardProps> = ({
       <div className="d-flex justify-content-between align-items-start">
         <div className="pe-2 flex-grow-1">
           <h6
+            id={titleId}
             className={`mb-1 ${
               isUnread ? "fw-bold text-dark" : "text-secondary fw-semibold"
             }`}
             style={{ fontSize: "0.9rem", lineHeight: "1.25" }}
           >
             {title}
+            {isUnread ? (
+              <span className="visually-hidden">, unread</span>
+            ) : null}
           </h6>
           <p
             className="mb-2 text-muted"
@@ -70,9 +80,10 @@ export const NotificationCard: FC<NotificationCardProps> = ({
           {isUnread ? (
             <Button
               variant="link"
-              className="p-1 text-primary border-0 d-flex align-items-center"
+              className={`${ICON_CLASS} text-primary`}
               onClick={() => onMarkAsRead(item.id)}
               title="Mark as read"
+              aria-label="Mark as read"
               style={ICON_STYLE}
             >
               <CircleFill size={8} className="text-primary" />
@@ -81,9 +92,10 @@ export const NotificationCard: FC<NotificationCardProps> = ({
           {inInbox ? (
             <Button
               variant="link"
-              className="p-1 text-secondary border-0 d-flex align-items-center"
+              className={`${ICON_CLASS} text-secondary`}
               onClick={() => onDelete(item.id)}
               title="Move to trash"
+              aria-label="Move to trash"
               style={ICON_STYLE}
               onMouseEnter={(e) => {
                 const icon = e.currentTarget.querySelector("svg");
@@ -100,7 +112,7 @@ export const NotificationCard: FC<NotificationCardProps> = ({
           {!inInbox && onRestore ? (
             <Button
               variant="link"
-              className="p-1 text-secondary border-0 d-flex align-items-center"
+              className={`${ICON_CLASS} text-secondary`}
               onClick={() => onRestore(item.id)}
               title="Restore to inbox"
               aria-label="Restore to inbox"
@@ -111,6 +123,6 @@ export const NotificationCard: FC<NotificationCardProps> = ({
           ) : null}
         </div>
       </div>
-    </div>
+    </article>
   );
 };

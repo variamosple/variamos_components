@@ -38,7 +38,7 @@ export const MenuItemComponent: FC<MenuItem> = ({
       {menuSubItems?.map((subMenuItem) => (
         <NavDropdown.Item
           as="button"
-          key={subMenuItem.title}
+          key={`${subMenuItem.title}|${subMenuItem.location}`}
           onClick={() =>
             navigate(subMenuItem.location, {
               target: mapToWebTarget(subMenuItem.target),

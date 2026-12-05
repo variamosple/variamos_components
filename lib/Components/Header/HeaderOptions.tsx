@@ -68,7 +68,7 @@ export const HeaderOptions: FC<HeaderOptionsProps> = ({
       >
         {menuOptions.map((option) => (
           <NavDropdown.Item
-            key={option.title}
+            key={`${option.title}|${option.location}`}
             onClick={() => {
               if (option.location.endsWith("#report-bug")) {
                 bugReport.open();

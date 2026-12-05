@@ -8,6 +8,13 @@ export interface NotificationBellProps {
   className?: string;
 }
 
+/**
+ * The name of the bell, with the unread count that its badge shows: the
+ * name of a button replaces its content for a screen reader (CMP-11).
+ */
+export const bellLabelOf = (unreadCount: number): string =>
+  unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications";
+
 export const NotificationBell: React.FC<NotificationBellProps> = ({
   onClick,
   className = "",
@@ -19,7 +26,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
       variant="link"
       onClick={onClick}
       className={`position-relative p-2 text-light ${className}`}
-      aria-label="Notifications"
+      aria-label={bellLabelOf(unreadCount)}
       style={{ boxShadow: "none" }}
     >
       <Bell size={22} />

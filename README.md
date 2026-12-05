@@ -102,6 +102,15 @@ Since 0.16.0 (what to change in an application: [MIGRATION.md](MIGRATION.md)):
 - The bug report says that the attachment is too large on a 413, and that the server refused the report when the answer is not the JSON of the admin (CMP-13).
 - `package.json` declares the MIT license, the repository and `exports`: the package itself and the paths under `dist/` (CMP-12). `bootstrap` 5 is an optional peer dependency.
 
+Since 0.17.0 (nothing to change in an application: [MIGRATION.md](MIGRATION.md)):
+
+- The bell shows the unread notifications counted by the service, whatever page the drawer loaded (`GET /notifications/counts`, variamos_ms_notifications with EV-156); before, it counted the unread of the first ten only (CMP-03). With an older service, the route answers 404 and the bell counts the first page as before. `useNotifications().counts` gives the three counts of the service (`unread`, `inbox`, `trash`), or `null` until it answers.
+- The drawer loads ten notifications at a time, with "Load more" while the folder holds more (`loadMore`, `hasMore`, `isLoadingMore`). The question before emptying the trash says how many notifications it deletes.
+- The inbox and the trash have a list each: a notification received live goes to the inbox only, even while the trash is shown, and an answer that comes after a newer request of the same folder is dropped. After a reconnection, the counts and the inbox are loaded again, and the trash when it is shown (CMP-04).
+- When the service refuses the list (401, 500) or cannot be reached, the drawer says so with "Retry" instead of an empty inbox: `useNotifications().loadFailed` is `true` (CMP-04).
+- The variables of a notification are filled in one pass: a value that holds `{{name}}` is shown as it is; a missing variable, an object or a list shows nothing. A template unknown to this version shows the `title` and `body` of its variables, or "New notification", never its technical key (CMP-14).
+- The bell says its unread count to screen readers ("Notifications, 3 unread"); each card is an article named by its title (", unread" when it is), in a list; "Mark as read" and "Move to trash" are named and at least 24 px wide (CMP-11). Menu entries of the same title no longer share a React key.
+
 ## Development
 
 Requires Node 26 (`.nvmrc`, `.mise.toml`). `npm install` sets up the Git hooks: Biome and cspell on the staged files before a commit, the conventional commit format, and typecheck, lint and tests before a push.
