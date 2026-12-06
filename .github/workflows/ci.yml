@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   checks:
-    uses: variamosple/.github/.github/workflows/npm-package-ci.yml@v1
+    uses: variamosple/.github/.github/workflows/npm-package-ci.yml@v2
 
   # The package accepts React 18 or 19, and the PLE and the laboratory use
   # React 18: the tests also run with it (ADM-N10). Coverage is checked
