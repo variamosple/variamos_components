@@ -12,7 +12,8 @@
     "Avenir",
     "inapp",
     "unmutes",
-    "unstub"
+    "unstub",
+    "vite"
   ],
   "ignorePaths": [
     "node_modules/**",
