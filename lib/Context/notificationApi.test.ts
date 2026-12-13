@@ -11,7 +11,6 @@ import {
 
 const item = {
   id: "n-1",
-  recipientId: "u-1",
   templateKey: "project_created",
   variables: { projectName: "Demo" },
   metadata: {},
