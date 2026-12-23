@@ -1,10 +1,7 @@
 export type Target = "_blank" | "_self" | "_parent" | "_top";
 
 export type NavigationTarget =
-  | "newWindow"
-  | "sameWindow"
-  | "parentContainer"
-  | "rootContainer";
+  "newWindow" | "sameWindow" | "parentContainer" | "rootContainer";
 
 const mapping: Record<
   NavigationTarget,
