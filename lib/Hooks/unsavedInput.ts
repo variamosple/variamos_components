@@ -16,6 +16,12 @@ export function isUnsavedInput(
   );
 }
 
+function compareStrings(left: string, right: string): number {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
 /** A value as the reader sees it: blanks around a text do not count. */
 function comparable(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -23,12 +29,29 @@ function comparable(value: unknown): string {
   if (typeof File !== "undefined" && value instanceof File) {
     return `file:${value.name}:${value.size}`;
   }
+  if (value instanceof Date) {
+    const time = value.getTime();
+    return Number.isNaN(time) ? "date:invalid" : `date:${time}`;
+  }
+  if (value instanceof Set) {
+    const items = [...value].map(comparable).sort(compareStrings);
+    return `set:${JSON.stringify(items)}`;
+  }
+  if (value instanceof Map) {
+    const entries = [...value.entries()]
+      .map(([key, item]) => [comparable(key), comparable(item)] as const)
+      .sort(
+        ([leftKey, leftVal], [rightKey, rightVal]) =>
+          compareStrings(leftKey, rightKey) ||
+          compareStrings(leftVal, rightVal),
+      );
+    return `map:${JSON.stringify(entries)}`;
+  }
   if (Array.isArray(value)) return JSON.stringify(value.map(comparable));
   if (typeof value === "object") {
-    const entries = Object.entries(value).map(([key, item]) => [
-      key,
-      comparable(item),
-    ]);
+    const entries = Object.entries(value)
+      .map(([key, item]) => [key, comparable(item)] as const)
+      .sort(([left], [right]) => compareStrings(left, right));
     return JSON.stringify(entries.filter(([, item]) => item !== ""));
   }
   return String(value);

@@ -16,7 +16,7 @@ export type SessionAnswer =
   | { kind: "signed-out" }
   | { kind: "unavailable" };
 
-const SIGNED_OUT_CODES = new Set<unknown>([
+export const SIGNED_OUT_CODES = new Set<unknown>([
   401,
   403,
   "UNAUTHORIZED_ACCESS",

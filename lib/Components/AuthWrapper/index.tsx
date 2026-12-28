@@ -10,6 +10,7 @@ import { Alert, Button, Spinner } from "react-bootstrap";
 import { createPortal } from "react-dom";
 import { type PageTexts, pageText } from "../../Common/pageText";
 import { useRouter, useSession } from "../../Context";
+import { useClearSession } from "../../Context/clearSessionContext";
 import { addressWithoutToken } from "./addressWithoutToken";
 import { useTopDialogSlot } from "./topDialog";
 
@@ -34,6 +35,7 @@ export const AuthWrapper: React.FC<AuthWrapperProps> = ({
   const redirectTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { isAuthenticated, isLoading, isServerUnreachable, isReadOnly } =
     useSession();
+  const clearSession = useClearSession();
   const { navigate } = useRouter();
   // A session this page had, ended since: the sign-in page says so
   const wasSignedInRef = useRef(false);
@@ -96,8 +98,13 @@ export const AuthWrapper: React.FC<AuthWrapperProps> = ({
     return () => document.removeEventListener("submit", blockSubmit, true);
   }, [isReadOnly]);
 
+  const handleSignInHere = useCallback(() => {
+    clearSession?.();
+    redirectToSignIn();
+  }, [clearSession, redirectToSignIn]);
+
   // Only until a session is read: a sign-in, a sign-up or a check later on
-  // keeps the page and its state mounted (CMP-06)
+  // keeps the page and its state mounted
   if (!isAuthenticated) {
     return (
       <div className="d-flex flex-column justify-content-center align-items-center gap-3 w-100 h-100">
@@ -115,7 +122,7 @@ export const AuthWrapper: React.FC<AuthWrapperProps> = ({
 
   return (
     <>
-      <SessionBanner onSignInHere={redirectToSignIn} />
+      <SessionBanner onSignInHere={handleSignInHere} />
       {children}
     </>
   );

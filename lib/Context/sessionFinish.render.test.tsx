@@ -57,6 +57,18 @@ const SessionView = () => {
       >
         Check
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          void Promise.all([
+            session.checkSession(),
+            session.checkSession(),
+            session.checkSession(),
+          ]).then((results) => setChecked(results.join(",")))
+        }
+      >
+        Burst check
+      </button>
       <button type="button" onClick={() => void session.logout()}>
         Sign out
       </button>
@@ -240,6 +252,34 @@ describe("session checks (EV-155, lot 4)", () => {
     await settle();
     expect(screen.getByText("checked: false")).toBeInTheDocument();
     expect(screen.getByText("shown: Ada Lovelace")).toBeInTheDocument();
+  });
+
+  it("deduplicates concurrent checkSession calls in flight (single-flight)", async () => {
+    let answerCheck: (answer: ResponseModel<SessionInfoResponse>) => void =
+      () => undefined;
+    const getSessionInfo = vi
+      .fn<() => Promise<ResponseModel<SessionInfoResponse>>>()
+      .mockImplementationOnce(sessionInfoOf(ADA))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerCheck = resolve;
+          }),
+      );
+    renderSession(<SessionView />, getSessionInfo);
+    await settle();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    await user.click(screen.getByRole("button", { name: "Burst check" }));
+    expect(getSessionInfo).toHaveBeenCalledTimes(2);
+
+    answerCheck(
+      new ResponseModel<SessionInfoResponse>().withData({ user: ADA }),
+    );
+    await settle();
+
+    expect(screen.getByText("checked: true,true,true")).toBeInTheDocument();
+    expect(getSessionInfo).toHaveBeenCalledTimes(2);
   });
 
   it("checks the session when a signed-out tab is shown again (CMP-17)", async () => {

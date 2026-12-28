@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   axeViolations,
   type FakeNotificationServiceOptions,
@@ -9,6 +9,7 @@ import {
   renderWithContexts,
   userOf,
 } from "../../../test/renderWithContexts";
+import { NOTIFICATION_ACTION_ERRORS } from "../../Context/useNotificationState";
 import { NotificationBell } from "./NotificationBell";
 import {
   emptyTrashQuestionOf,
@@ -80,6 +81,10 @@ const inboxOf = (n: number, unread = n) =>
 describe("NotificationDrawer", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    document.documentElement.lang = "";
   });
 
   it("lists the inbox and counts the unread notifications on the bell", async () => {
@@ -378,5 +383,109 @@ describe("NotificationDrawer", () => {
 
     expect(drawer).toHaveAccessibleName("Notifications");
     expect(await axeViolations(drawer)).toEqual([]);
+  });
+
+  it("shows a dismissible alert when a notification action fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const service = fakeNotificationService(
+      [notificationOf("n-1", "Smart home")],
+      [],
+    );
+    const baseFetch = service.fetchImpl;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "PATCH" && String(input).endsWith("/n-1/read")) {
+          return Promise.resolve(new Response(null, { status: 500 }));
+        }
+        return baseFetch(input, init);
+      }),
+    );
+    renderWithContexts(<NotificationDrawer show onClose={vi.fn()} />, {
+      user: userOf(),
+      notificationsUrl: SERVICE,
+    });
+    const drawer = await screen.findByRole("dialog");
+    await within(drawer).findByText(/Smart home/);
+
+    await userEvent.click(within(drawer).getByTitle("Mark as read"));
+
+    const alert = await within(drawer).findByRole("alert");
+    expect(alert).toHaveTextContent(NOTIFICATION_ACTION_ERRORS.markAsRead.en);
+    await userEvent.click(
+      within(alert).getByRole("button", { name: "Close alert" }),
+    );
+    expect(within(drawer).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("offers Retry in NotificationSettings when preferences fail to load and shows save failures", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let failGetPreferences = true;
+    let failPatchPreferences = true;
+    const service = fakeNotificationService(
+      [notificationOf("n-1", "Smart home")],
+      [],
+    );
+    const baseFetch = service.fetchImpl;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? "GET";
+        if (
+          url.endsWith("/preferences") &&
+          method === "GET" &&
+          failGetPreferences
+        ) {
+          return Promise.resolve(new Response(null, { status: 500 }));
+        }
+        if (
+          url.endsWith("/preferences") &&
+          method === "PATCH" &&
+          failPatchPreferences
+        ) {
+          return Promise.resolve(new Response(null, { status: 500 }));
+        }
+        return baseFetch(input, init);
+      }),
+    );
+    renderWithContexts(<NotificationDrawer show onClose={vi.fn()} />, {
+      user: userOf(),
+      notificationsUrl: SERVICE,
+    });
+    const drawer = await screen.findByRole("dialog");
+    await within(drawer).findByText(/Smart home/);
+
+    await userEvent.click(
+      within(drawer).getByRole("button", { name: "Notification Settings" }),
+    );
+    expect(
+      await within(drawer).findByText(
+        "Unable to load notification preferences.",
+      ),
+    ).toBeInTheDocument();
+    expect(await axeViolations(drawer)).toEqual([]);
+
+    failGetPreferences = false;
+    await userEvent.click(
+      within(drawer).getByRole("button", { name: "Retry" }),
+    );
+
+    const email = await within(drawer).findByRole("checkbox", {
+      name: "Email Alerts",
+    });
+    expect(email).toBeChecked();
+
+    // Failing to update shows an alert without corrupting the toggle
+    await userEvent.click(email);
+    expect(await within(drawer).findByRole("alert")).toHaveTextContent(
+      NOTIFICATION_ACTION_ERRORS.updatePreferences.en,
+    );
+    expect(email).toBeChecked();
+
+    failPatchPreferences = false;
+    await userEvent.click(email);
+    await waitFor(() => expect(email).not.toBeChecked());
+    expect(within(drawer).queryByRole("alert")).not.toBeInTheDocument();
   });
 });

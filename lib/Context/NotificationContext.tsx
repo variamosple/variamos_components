@@ -2,6 +2,7 @@ import {
   createContext,
   type FC,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -60,6 +61,13 @@ interface NotificationContextType {
    */
   isOffline: boolean;
   /**
+   * Readable error message when a notification action (read, delete, restore,
+   * empty trash, preferences) fails; null once dismissed or after a success.
+   */
+  actionError?: string | null;
+  /** Clears the current notification action error message. */
+  clearActionError?: () => void;
+  /**
    * Shows a folder: page 1 (the default) replaces its list and loads the
    * counts again, a next page is added to it.
    */
@@ -109,6 +117,71 @@ const headersFrom =
     };
   };
 
+interface NotificationConnection {
+  userId: string | undefined;
+  apiUrl: string;
+  tokenProvider: AccessTokenProvider | null;
+  fetchNotifications: (folder?: "inbox" | "trash") => Promise<void>;
+  fetchPreferences: () => Promise<void>;
+  refresh: () => Promise<void>;
+  receive: (item: NotificationItem) => void;
+  clear: () => void;
+  clearPreferences: () => void;
+  clearActionError: () => void;
+  setOffline: (isOffline: boolean) => void;
+}
+
+function useNotificationConnection({
+  userId,
+  apiUrl,
+  tokenProvider,
+  fetchNotifications,
+  fetchPreferences,
+  refresh,
+  receive,
+  clear,
+  clearPreferences,
+  clearActionError,
+  setOffline,
+}: NotificationConnection) {
+  // Connect the socket and load the inbox once signed in; the cleanup closes
+  // the socket of the previous user
+  useEffect(() => {
+    if (!userId) {
+      setOffline(false);
+      clearActionError();
+      clear();
+      clearPreferences();
+      return;
+    }
+
+    const disconnect = connectNotificationSocket(apiUrl, tokenProvider, {
+      receive,
+      refresh: () => void refresh(),
+      setOffline,
+    });
+    void fetchNotifications("inbox");
+    void fetchPreferences();
+    return () => {
+      disconnect();
+      // A request still on its way is not kept for the next account
+      tokenProvider?.clear();
+    };
+  }, [
+    userId,
+    apiUrl,
+    tokenProvider,
+    fetchNotifications,
+    fetchPreferences,
+    refresh,
+    receive,
+    clear,
+    clearPreferences,
+    clearActionError,
+    setOffline,
+  ]);
+}
+
 export const NotificationProvider: FC<NotificationProviderProps> = ({
   apiUrl,
   adminApiUrl,
@@ -134,44 +207,26 @@ export const NotificationProvider: FC<NotificationProviderProps> = ({
         ? createNotificationApi({
             apiUrl,
             getHeaders: headersFrom(tokenProvider),
-            onUnauthorized: () => tokenProvider?.clear(),
+            onUnauthorized: (rejectedToken) =>
+              tokenProvider?.invalidate(rejectedToken),
           })
         : null,
     [apiUrl, userId, tokenProvider],
   );
+  const [actionError, setActionError] = useState<string | null>(null);
+  const clearActionError = useCallback(() => setActionError(null), []);
   const list = useNotificationList(api);
   const changes = useNotificationChanges({
     api,
     dispatch: list.dispatch,
+    onActionError: setActionError,
   });
   const { preferences, fetchPreferences, updatePreferences, clearPreferences } =
-    useNotificationPreferences(api);
+    useNotificationPreferences(api, setActionError);
   const { fetchNotifications, refresh, receive, clear } = list;
   const [isOffline, setIsOffline] = useState(false);
 
-  // Connect the socket and load the inbox once signed in; the cleanup closes
-  // the socket of the previous user
-  useEffect(() => {
-    if (!userId) {
-      setIsOffline(false);
-      clear();
-      clearPreferences();
-      return;
-    }
-
-    const disconnect = connectNotificationSocket(apiUrl, tokenProvider, {
-      receive,
-      refresh: () => void refresh(),
-      setOffline: setIsOffline,
-    });
-    void fetchNotifications("inbox");
-    void fetchPreferences();
-    return () => {
-      disconnect();
-      // A request still on its way is not kept for the next account
-      tokenProvider?.clear();
-    };
-  }, [
+  useNotificationConnection({
     userId,
     apiUrl,
     tokenProvider,
@@ -181,7 +236,9 @@ export const NotificationProvider: FC<NotificationProviderProps> = ({
     receive,
     clear,
     clearPreferences,
-  ]);
+    clearActionError,
+    setOffline: setIsOffline,
+  });
 
   const { view } = list;
   const value = useMemo(
@@ -189,6 +246,8 @@ export const NotificationProvider: FC<NotificationProviderProps> = ({
       ...view,
       preferences,
       isOffline,
+      actionError,
+      clearActionError,
       ...changes,
       fetchPreferences,
       updatePreferences,
@@ -197,6 +256,8 @@ export const NotificationProvider: FC<NotificationProviderProps> = ({
       view,
       preferences,
       isOffline,
+      actionError,
+      clearActionError,
       changes,
       fetchPreferences,
       updatePreferences,

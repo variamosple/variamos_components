@@ -4,7 +4,6 @@ import {
   type ReactNode,
   useContext,
   useEffect,
-  useRef,
 } from "react";
 import { usePageVisibility } from "../Hooks/usePageVisibility";
 import type {
@@ -15,7 +14,9 @@ import type {
   singInResponse,
   UserRegistration,
 } from "../Model";
+import { ClearSessionContext } from "./clearSessionContext";
 import { forgetGuest } from "./guestId";
+import { SIGNED_OUT_CODES } from "./sessionAnswer";
 import { forgetStoredSessionToken } from "./storedSessionToken";
 import { useSignIn } from "./useSignIn";
 import { publishNavigation, useWatchedSession } from "./useWatchedSession";
@@ -83,7 +84,7 @@ interface SessionContextType {
 
 const SessionContext = createContext<SessionContextType | undefined>(undefined);
 
-const SESSION_OVER_CODES = new Set([401, 403]);
+const SESSION_OVER_CODES = SIGNED_OUT_CODES;
 
 export interface SessionProviderProps {
   loginUrl: string;
@@ -135,9 +136,6 @@ export const SessionProvider: FC<SessionProviderProps> = ({
   const { user, isLoading, setIsLoading, applySignIn, clearSession, ...state } =
     useWatchedSession(getSessionInfo, isPageActive, sessionLifetimeMs);
   const isAuthenticated = user !== null;
-  // Cleared with the page: no state is set after it is gone (CMP-07)
-  const clearTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(clearTimerRef.current), []);
 
   // The session lives in the admin cookie: a token kept by an older
   // version is removed
@@ -161,7 +159,7 @@ export const SessionProvider: FC<SessionProviderProps> = ({
   const logout = () =>
     requestLogout().then(
       (response) => {
-        // 401 or 403: the session was already over
+        // 401/403 or domain auth error codes: the session was already over
         if (
           response?.errorCode &&
           !SESSION_OVER_CODES.has(response.errorCode)
@@ -169,33 +167,32 @@ export const SessionProvider: FC<SessionProviderProps> = ({
           return false;
         }
         forgetStoredSessionToken();
-        // The next person on this browser does not get this guest (CMP-16)
         forgetGuest();
+        clearSession({ broadcast: true });
         publishNavigation(loginUrl);
-
-        clearTimeout(clearTimerRef.current);
-        clearTimerRef.current = setTimeout(clearSession, 200);
         return true;
       },
       () => false,
     );
 
   return (
-    <SessionContext.Provider
-      value={{
-        user,
-        isAuthenticated,
-        ...state,
-        logout,
-        signUp,
-        signIn,
-        verifySecondFactor,
-        signInAsGuest,
-        isLoading,
-      }}
-    >
-      {children}
-    </SessionContext.Provider>
+    <ClearSessionContext.Provider value={clearSession}>
+      <SessionContext.Provider
+        value={{
+          user,
+          isAuthenticated,
+          ...state,
+          logout,
+          signUp,
+          signIn,
+          verifySecondFactor,
+          signInAsGuest,
+          isLoading,
+        }}
+      >
+        {children}
+      </SessionContext.Provider>
+    </ClearSessionContext.Provider>
   );
 };
 

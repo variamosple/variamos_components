@@ -18,6 +18,7 @@ import {
 
 const providerOf = (token: string | null): AccessTokenProvider => ({
   get: () => Promise.resolve(token),
+  invalidate: vi.fn(),
   clear: vi.fn(),
 });
 
