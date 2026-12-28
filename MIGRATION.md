@@ -2,11 +2,20 @@
 
 What an application changes when it updates the package. The changes of each version are listed in the README.
 
+## 0.17 to 0.18
+
+Nothing is required: all changes are backward compatible with React 18 and React 19, and the new fields on `useNotifications()` are optional. Check these points:
+
+1. **Tests that mock `useNotifications()`**: `actionError` (`string | null`) and `clearActionError` (`() => void`) are declared optional on the context type, so existing mocks keep compiling without changes. Update mocks only if you test notification action error banners.
+2. **Cross-tab session sync**: `SessionProvider` now uses the browser broadcast channel `"variamos-session"` (guarded when unavailable) to notify other tabs immediately on sign-in and sign-out. Pages holding unsaved input switch to `isReadOnly` right away instead of waiting for the next polling interval.
+3. **`useQuery` and `usePaginatedQuery` errors**: raw transport error messages (e.g. `"Network Error"`, timeout strings, runtime `TypeError` text) are replaced by localized user-facing messages (`en`, `es`, `fr`). Tests asserting raw axios error strings should expect the localized message or return a domain error message from the mocked response.
+4. **`isUnsavedInput` values**: Date, Set, and Map fields are now compared by value (timestamp or entries), so editing them properly flags unsaved input.
+
 ## 0.16 to 0.17
 
 Nothing is required: `useNotifications()` gives more, and nothing it gave changes of type. Check these points:
 
-1. **Service of the notifications**: the bell reads its count from `GET /notifications/counts` of variamos_ms_notifications (EV-156). Deploy that version of the service first, or keep an older one: its 404 leaves the count of the first page, as in 0.16. The calls go through the same access token and the same rate limit (120 per minute and per user); the drawer asks the counts once per opening or change of folder.
+1. **Service of the notifications**: the bell reads its count from `GET /notifications/counts` of `variamos_ms_notifications`. Deploy a version of the service that exposes that route first, or keep an older one: its 404 leaves the count of the first page, as in 0.16. The calls go through the same access token and the same rate limit (120 per minute and per user); the drawer asks the counts once per opening or change of folder.
 2. **Tests of the application** that mock `useNotifications()` with a full object of its type add the new fields: `counts: null`, `hasMore: false`, `isLoadingMore: false`, `loadFailed: false`, `loadMore: vi.fn()`. A test that finds the bell by its name `"Notifications"` finds it while nothing is unread; with unread notifications, its name is `"Notifications, 3 unread"`. The name does not single the bell out: a menu entry "Notifications" of the header is a button with the same name (the admin of VariaMos has one), and `/^Notifications/` finds both. The bell is the only one of them named by its `aria-label`: look for the label, among the buttons. With Testing Library, `screen.getByLabelText(/^Notifications(, \d+ unread)?$/, { selector: "button" })`; with Playwright, `page.getByRole("button").and(page.getByLabel(/^Notifications(, \d+ unread)?$/))`.
 3. **`fetchNotifications(folder, page, limit)`** keeps its signature. Page 1 replaces the list of the folder and loads the counts again; a next page is added to the list instead of replacing it.
 4. **Notification texts**: a template that used a variable with a dot (`{{a.b}}`) shows it as it is; no template of VariaMos does. A missing variable shows nothing instead of `{{name}}`.
