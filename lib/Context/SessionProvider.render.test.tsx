@@ -120,14 +120,55 @@ describe("SessionProvider", () => {
     },
   );
 
-  it("signs out when the session was already over", async () => {
+  it.each([401, 403, "UNAUTHORIZED_ACCESS", "FORBIDDEN"])(
+    "signs out and forgets the guest when the session was already over (%s)",
+    async (errorCode) => {
+      localStorage.setItem("guestId", "guest-7");
+      localStorage.setItem("guestSecret", "secret-7");
+      const closed = Object.assign(new ResponseModel<void>(), {
+        errorCode,
+        message: "Expired",
+      });
+      render(
+        <SessionProvider
+          loginUrl="/login"
+          getSessionInfo={sessionInfoOf(userOf())}
+          requestLogout={() => Promise.resolve(closed)}
+        >
+          <SessionView />
+        </SessionProvider>,
+      );
+      await screen.findByText("Ada Lovelace");
+
+      await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+      expect(await screen.findByText("sign out: true")).toBeInTheDocument();
+      expect(await screen.findByText("nobody")).toBeInTheDocument();
+      expect(localStorage.getItem("guestId")).toBeNull();
+      expect(localStorage.getItem("guestSecret")).toBeNull();
+    },
+  );
+
+  it("clears the session before publishing navigation and does not wipe a fast sign-in", async () => {
+    const user = userOf();
+    let signedIn = true;
+    const events: string[] = [];
+    const onNavigate = (event: CustomEvent<string>) => {
+      events.push(`navigate:${event.detail}`);
+    };
+    Events.subscribe("variamosNavigate", onNavigate);
     render(
       <SessionProvider
         loginUrl="/login"
-        getSessionInfo={sessionInfoOf(userOf())}
-        requestLogout={() =>
-          Promise.resolve(new ResponseModel<void>(undefined, 401, "Expired"))
-        }
+        getSessionInfo={() => sessionInfoOf(signedIn ? user : null)()}
+        requestLogout={() => {
+          signedIn = false;
+          return Promise.resolve(new ResponseModel<void>());
+        }}
+        requestSignIn={() => {
+          signedIn = true;
+          return signInAnswer();
+        }}
       >
         <SessionView />
       </SessionProvider>,
@@ -135,9 +176,17 @@ describe("SessionProvider", () => {
     await screen.findByText("Ada Lovelace");
 
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
-
-    expect(await screen.findByText("sign out: true")).toBeInTheDocument();
     expect(await screen.findByText("nobody")).toBeInTheDocument();
+    expect(events).toEqual(["navigate:/login"]);
+
+    // Signing back in right away stays signed in (no stale delayed timer)
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("Ada Lovelace")).toBeInTheDocument();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 250);
+    });
+    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+    Events.unsubscribe("variamosNavigate", onNavigate);
   });
 
   it("reads the session again after a sign in", async () => {

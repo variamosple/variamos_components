@@ -262,6 +262,8 @@ describe("AuthWrapper keeps the input of the page", () => {
     await user.click(
       screen.getByRole("button", { name: SESSION_TEXTS.dropInputAndSignIn.en }),
     );
+    // Session is cleared immediately before redirecting to sign in
+    expect(screen.queryByLabelText("Note")).not.toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(router.navigate).toHaveBeenCalledWith(
       expect.stringMatching(/^\/login\?reason=session-expired&redirectTo=/),

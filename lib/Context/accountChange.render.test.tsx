@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionInfoOf, userOf } from "../../test/renderWithContexts";
 import { AuthWrapper, SESSION_TEXTS } from "../Components/AuthWrapper";
+import { useUnsavedInput } from "../Hooks/unsavedInput";
 import { ResponseModel, type SessionUser, type singInResponse } from "../Model";
 import { NotificationProvider, useNotifications } from "./NotificationContext";
 import { RouterContext } from "./RouterContext";
@@ -151,6 +152,207 @@ describe("another account signed in on the browser (CMP-02)", () => {
     expect(await screen.findByText("shown: Grace Hopper")).toBeInTheDocument();
     expect(screen.queryByText(ACCOUNT_CHANGED)).not.toBeInTheDocument();
     expect(screen.getByText("read only: false")).toBeInTheDocument();
+  });
+});
+
+const TabView = ({
+  label,
+  holdsInput = false,
+}: {
+  label: string;
+  holdsInput?: boolean;
+}) => {
+  const session = useSession();
+  useUnsavedInput(holdsInput);
+  return (
+    <div>
+      <p>
+        {label} shown: {session.user?.name ?? "nobody"}
+      </p>
+      <p>
+        {label} read only: {String(session.isReadOnly)}
+      </p>
+      <p>
+        {label} account changed: {String(session.isAccountChanged)}
+      </p>
+      <p>
+        {label} session closed: {String(session.isSessionClosed)}
+      </p>
+      <button
+        type="button"
+        onClick={() =>
+          void session.signIn({ email: "other@example.test", password: "x" })
+        }
+      >
+        {label} sign in
+      </button>
+      <button type="button" onClick={() => void session.logout()}>
+        {label} sign out
+      </button>
+    </div>
+  );
+};
+
+describe("cross-tab propagation via BroadcastChannel", () => {
+  beforeEach(() => {
+    cookieAccount = ADA;
+    sessionInfo.mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("immediately marks another tab read-only when a different account signs in", async () => {
+    render(
+      <>
+        <SessionProvider
+          loginUrl="/login"
+          getSessionInfo={sessionInfo}
+          requestLogout={() => Promise.resolve(new ResponseModel<void>())}
+        >
+          <TabView label="tab-a" />
+        </SessionProvider>
+        <SessionProvider
+          loginUrl="/login"
+          getSessionInfo={sessionInfo}
+          requestLogout={() => Promise.resolve(new ResponseModel<void>())}
+          requestSignIn={() => {
+            cookieAccount = GRACE;
+            return Promise.resolve(new ResponseModel<singInResponse>());
+          }}
+        >
+          <TabView label="tab-b" />
+        </SessionProvider>
+      </>,
+    );
+    await screen.findByText("tab-a shown: Ada Lovelace");
+    await screen.findByText("tab-b shown: Ada Lovelace");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "tab-b sign in" }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("tab-a read only: true")).toBeInTheDocument(),
+    );
+    expect(screen.getByText("tab-a account changed: true")).toBeInTheDocument();
+    expect(screen.getByText("tab-a shown: Ada Lovelace")).toBeInTheDocument();
+    expect(screen.getByText("tab-b shown: Grace Hopper")).toBeInTheDocument();
+  });
+
+  it("propagates sign-out immediately and keeps unsaved input read-only until same account signs back in", async () => {
+    let nextAccount: SessionUser = ADA;
+    render(
+      <>
+        <SessionProvider
+          loginUrl="/login"
+          getSessionInfo={sessionInfo}
+          requestLogout={() => Promise.resolve(new ResponseModel<void>())}
+        >
+          <TabView label="tab-a" holdsInput />
+        </SessionProvider>
+        <SessionProvider
+          loginUrl="/login"
+          getSessionInfo={sessionInfo}
+          requestLogout={() => {
+            cookieAccount = null;
+            return Promise.resolve(new ResponseModel<void>());
+          }}
+          requestSignIn={() => {
+            cookieAccount = nextAccount;
+            return Promise.resolve(new ResponseModel<singInResponse>());
+          }}
+        >
+          <TabView label="tab-b" />
+        </SessionProvider>
+      </>,
+    );
+    await screen.findByText("tab-a shown: Ada Lovelace");
+    await screen.findByText("tab-b shown: Ada Lovelace");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "tab-b sign out" }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("tab-a session closed: true"),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByText("tab-a read only: true")).toBeInTheDocument();
+    expect(screen.getByText("tab-a shown: Ada Lovelace")).toBeInTheDocument();
+
+    // Signing back in as Ada in tab B restores tab A immediately
+    nextAccount = ADA;
+    await userEvent.click(
+      screen.getByRole("button", { name: "tab-b sign in" }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("tab-a session closed: false"),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByText("tab-a read only: false")).toBeInTheDocument();
+  });
+
+  it("clears another tab without unsaved input immediately on sign-out", async () => {
+    render(
+      <>
+        <SessionProvider
+          loginUrl="/login"
+          getSessionInfo={sessionInfo}
+          requestLogout={() => Promise.resolve(new ResponseModel<void>())}
+        >
+          <TabView label="tab-a" />
+        </SessionProvider>
+        <SessionProvider
+          loginUrl="/login"
+          getSessionInfo={sessionInfo}
+          requestLogout={() => {
+            cookieAccount = null;
+            return Promise.resolve(new ResponseModel<void>());
+          }}
+        >
+          <TabView label="tab-b" />
+        </SessionProvider>
+      </>,
+    );
+    await screen.findByText("tab-a shown: Ada Lovelace");
+    await screen.findByText("tab-b shown: Ada Lovelace");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "tab-b sign out" }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("tab-a shown: nobody")).toBeInTheDocument(),
+    );
+  });
+
+  it("works cleanly when BroadcastChannel is unavailable", async () => {
+    vi.stubGlobal("BroadcastChannel", undefined);
+    render(
+      <SessionProvider
+        loginUrl="/login"
+        getSessionInfo={sessionInfo}
+        requestLogout={() => {
+          cookieAccount = null;
+          return Promise.resolve(new ResponseModel<void>());
+        }}
+      >
+        <TabView label="solo" />
+      </SessionProvider>,
+    );
+
+    expect(
+      await screen.findByText("solo shown: Ada Lovelace"),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "solo sign out" }),
+    );
+    expect(await screen.findByText("solo shown: nobody")).toBeInTheDocument();
   });
 });
 

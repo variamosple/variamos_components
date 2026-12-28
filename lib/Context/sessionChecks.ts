@@ -102,11 +102,11 @@ export function watchSession(
 }
 
 /**
- * The requests of GET /auth/session-info, numbered: only the answer of the
- * last one is applied, and `dropPendingAnswers` outdates those on the way
- * (CMP-07). The last `getSessionInfo` is kept in a reference: a new function
- * at each render of the application asks nothing again, and does not unmount
- * the page (CMP-06).
+ * The requests of GET /auth/session-info, numbered and deduplicated in flight:
+ * concurrent callers share one in-flight promise (single-flight), while
+ * `dropPendingAnswers` invalidates any check started before a sign-in or sign-out.
+ * The latest `getSessionInfo` is kept in a ref so a new callback per render
+ * does not trigger extra requests or unmount the page.
  */
 export function useSessionRequests(
   getSessionInfo: () => Promise<ResponseModel<SessionInfoResponse>>,
@@ -114,17 +114,26 @@ export function useSessionRequests(
   const getSessionInfoRef = useRef(getSessionInfo);
   getSessionInfoRef.current = getSessionInfo;
   const requestRef = useRef(0);
+  const inFlightRef = useRef<Promise<CheckAnswer> | null>(null);
 
   const loadAnswer = useCallback((): Promise<CheckAnswer> => {
+    const current = inFlightRef.current;
+    if (current !== null) return current;
     const request = ++requestRef.current;
-    return getSessionInfoRef
+    const promise = getSessionInfoRef
       .current()
       .then(readSessionAnswer, () => UNAVAILABLE_ANSWER)
-      .then((answer) => (request === requestRef.current ? answer : undefined));
+      .then((answer) => (request === requestRef.current ? answer : undefined))
+      .finally(() => {
+        if (inFlightRef.current === promise) inFlightRef.current = null;
+      });
+    inFlightRef.current = promise;
+    return promise;
   }, []);
 
   const dropPendingAnswers = useCallback(() => {
     requestRef.current++;
+    inFlightRef.current = null;
   }, []);
 
   return { loadAnswer, dropPendingAnswers };
