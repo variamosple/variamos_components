@@ -238,6 +238,49 @@ const FolderTabs: React.FC<FolderTabsProps> = ({ folder, onSelect }) => (
   </Nav>
 );
 
+interface DrawerHeaderProps {
+  titleId: string;
+  showSettings: boolean;
+  onToggleSettings: (show: boolean) => void;
+}
+
+const DrawerHeader: React.FC<DrawerHeaderProps> = ({
+  titleId,
+  showSettings,
+  onToggleSettings,
+}) => (
+  <Offcanvas.Header closeButton className="border-bottom">
+    <Offcanvas.Title className="d-flex align-items-center w-100">
+      {showSettings ? (
+        <>
+          <Button
+            variant="link"
+            className="p-0 me-2 text-dark"
+            onClick={() => onToggleSettings(false)}
+            aria-label="Back"
+          >
+            <ArrowLeft size={20} />
+          </Button>
+          <span id={titleId}>Settings</span>
+        </>
+      ) : (
+        <div className="d-flex justify-content-between align-items-center w-100 me-3">
+          <span id={titleId}>Notifications</span>
+          <Button
+            variant="link"
+            className="p-0 text-secondary"
+            onClick={() => onToggleSettings(true)}
+            aria-label="Notification Settings"
+            style={{ boxShadow: "none" }}
+          >
+            <Gear size={20} />
+          </Button>
+        </div>
+      )}
+    </Offcanvas.Title>
+  </Offcanvas.Header>
+);
+
 export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   show,
   onClose,
@@ -250,6 +293,8 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
     hasMore,
     loadFailed,
     isOffline,
+    actionError,
+    clearActionError,
     fetchNotifications,
     loadMore,
     markAsRead,
@@ -279,36 +324,11 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
       className="text-dark"
       aria-labelledby={titleId}
     >
-      <Offcanvas.Header closeButton className="border-bottom">
-        <Offcanvas.Title className="d-flex align-items-center w-100">
-          {showSettings ? (
-            <>
-              <Button
-                variant="link"
-                className="p-0 me-2 text-dark"
-                onClick={() => setShowSettings(false)}
-                aria-label="Back"
-              >
-                <ArrowLeft size={20} />
-              </Button>
-              <span id={titleId}>Settings</span>
-            </>
-          ) : (
-            <div className="d-flex justify-content-between align-items-center w-100 me-3">
-              <span id={titleId}>Notifications</span>
-              <Button
-                variant="link"
-                className="p-0 text-secondary"
-                onClick={() => setShowSettings(true)}
-                aria-label="Notification Settings"
-                style={{ boxShadow: "none" }}
-              >
-                <Gear size={20} />
-              </Button>
-            </div>
-          )}
-        </Offcanvas.Title>
-      </Offcanvas.Header>
+      <DrawerHeader
+        titleId={titleId}
+        showSettings={showSettings}
+        onToggleSettings={setShowSettings}
+      />
 
       <Offcanvas.Body className="p-0 d-flex flex-column h-100">
         {showSettings ? (
@@ -326,6 +346,18 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                 className="m-3 mb-0 py-2 small"
               >
                 {LIVE_UPDATES_PAUSED}
+              </Alert>
+            ) : null}
+
+            {actionError ? (
+              <Alert
+                variant="danger"
+                role="alert"
+                dismissible
+                onClose={clearActionError}
+                className="m-3 mb-0 py-2 small"
+              >
+                {actionError}
               </Alert>
             ) : null}
 

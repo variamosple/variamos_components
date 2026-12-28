@@ -1,11 +1,17 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   NotificationApi,
   NotificationItem,
   NotificationPage,
+  UserNotificationPreferences,
 } from "./notificationApi";
-import { useNotificationList } from "./useNotificationState";
+import {
+  NOTIFICATION_ACTION_ERRORS,
+  useNotificationChanges,
+  useNotificationList,
+  useNotificationPreferences,
+} from "./useNotificationState";
 
 const itemOf = (id: string): NotificationItem => ({
   id,
@@ -131,5 +137,138 @@ describe("useNotificationList (CMP-04)", () => {
     const folders = pending.slice(1).map(({ page }) => page.folder);
     expect(folders).toHaveLength(2);
     expect(folders).toEqual(expect.arrayContaining(["inbox", "trash"]));
+  });
+});
+
+describe("notification action errors", () => {
+  afterEach(() => {
+    document.documentElement.lang = "";
+    vi.restoreAllMocks();
+  });
+
+  const savedPreferences: UserNotificationPreferences = {
+    emailEnabled: true,
+    inAppEnabled: true,
+    mutedEventTypes: [],
+  };
+
+  it("reports readable errors for all five folder actions on refusal or rejection and clears on success", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const dispatch = vi.fn();
+    const onActionError = vi.fn();
+    const api = {
+      markAsRead: vi
+        .fn()
+        .mockResolvedValueOnce(false)
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValueOnce(true),
+      markAllAsRead: vi.fn().mockResolvedValueOnce(false),
+      emptyTrash: vi.fn().mockRejectedValueOnce(new Error("timeout")),
+      remove: vi.fn().mockResolvedValueOnce(false),
+      restore: vi.fn().mockResolvedValueOnce(false),
+    } as unknown as NotificationApi;
+
+    const { result } = renderHook(() =>
+      useNotificationChanges({ api, dispatch, onActionError }),
+    );
+
+    await act(() => result.current.markAsRead("n-1"));
+    expect(onActionError).toHaveBeenLastCalledWith(
+      NOTIFICATION_ACTION_ERRORS.markAsRead.en,
+    );
+
+    await act(() => result.current.markAsRead("n-1"));
+    expect(onActionError).toHaveBeenLastCalledWith(
+      NOTIFICATION_ACTION_ERRORS.markAsRead.en,
+    );
+
+    await act(() => result.current.markAsRead("n-1"));
+    expect(onActionError).toHaveBeenLastCalledWith(null);
+    expect(dispatch).toHaveBeenCalledWith({ type: "read", id: "n-1" });
+
+    await act(() => result.current.markAllAsRead());
+    expect(onActionError).toHaveBeenLastCalledWith(
+      NOTIFICATION_ACTION_ERRORS.markAllAsRead.en,
+    );
+
+    await act(() => result.current.emptyTrash());
+    expect(onActionError).toHaveBeenLastCalledWith(
+      NOTIFICATION_ACTION_ERRORS.emptyTrash.en,
+    );
+
+    await act(() => result.current.deleteNotification("n-1"));
+    expect(onActionError).toHaveBeenLastCalledWith(
+      NOTIFICATION_ACTION_ERRORS.deleteNotification.en,
+    );
+
+    await act(() => result.current.restoreNotification("n-1"));
+    expect(onActionError).toHaveBeenLastCalledWith(
+      NOTIFICATION_ACTION_ERRORS.restoreNotification.en,
+    );
+  });
+
+  it("reports localized errors for fetchPreferences and updatePreferences and clears on success", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    document.documentElement.lang = "fr";
+    const onActionError = vi.fn();
+    const api = {
+      preferences: vi
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(savedPreferences),
+      updatePreferences: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("network"))
+        .mockResolvedValueOnce({ ...savedPreferences, emailEnabled: false }),
+    } as unknown as NotificationApi;
+
+    const { result } = renderHook(() =>
+      useNotificationPreferences(api, onActionError),
+    );
+
+    await act(() => result.current.fetchPreferences());
+    expect(onActionError).toHaveBeenLastCalledWith(
+      NOTIFICATION_ACTION_ERRORS.fetchPreferences.fr,
+    );
+    expect(result.current.preferences).toBeNull();
+
+    await act(() => result.current.fetchPreferences());
+    expect(onActionError).toHaveBeenLastCalledWith(null);
+    expect(result.current.preferences).toEqual(savedPreferences);
+
+    await act(() => result.current.updatePreferences({ emailEnabled: false }));
+    expect(onActionError).toHaveBeenLastCalledWith(
+      NOTIFICATION_ACTION_ERRORS.updatePreferences.fr,
+    );
+
+    await act(() => result.current.updatePreferences({ emailEnabled: false }));
+    expect(onActionError).toHaveBeenLastCalledWith(null);
+    expect(result.current.preferences?.emailEnabled).toBe(false);
+  });
+
+  it("does nothing when api is null", async () => {
+    const dispatch = vi.fn();
+    const onActionError = vi.fn();
+    const changes = renderHook(() =>
+      useNotificationChanges({ api: null, dispatch, onActionError }),
+    );
+    const preferences = renderHook(() =>
+      useNotificationPreferences(null, onActionError),
+    );
+
+    await act(async () => {
+      await changes.result.current.markAsRead("n-1");
+      await changes.result.current.markAllAsRead();
+      await changes.result.current.emptyTrash();
+      await changes.result.current.deleteNotification("n-1");
+      await changes.result.current.restoreNotification("n-1");
+      await preferences.result.current.fetchPreferences();
+      await preferences.result.current.updatePreferences({
+        emailEnabled: false,
+      });
+    });
+
+    expect(onActionError).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });

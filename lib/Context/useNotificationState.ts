@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { type PageTexts, pageText } from "../Common/pageText";
 import type {
   NotificationApi,
   NotificationFolder,
@@ -19,12 +20,72 @@ import {
   notificationListReducer,
 } from "./notificationList";
 
-// A failed call is logged; the drawer keeps what it shows
-export async function logFailure(failure: string, action: () => Promise<void>) {
+// cspell:disable -- texts in Spanish and French
+export const NOTIFICATION_ACTION_ERRORS = Object.freeze({
+  markAsRead: {
+    en: "Could not mark the notification as read. Please try again.",
+    es: "No se pudo marcar la notificación como leída. Inténtelo de nuevo.",
+    fr: "Impossible de marquer la notification comme lue. Veuillez réessayer.",
+  },
+  markAllAsRead: {
+    en: "Could not mark all notifications as read. Please try again.",
+    es: "No se pudieron marcar todas las notificaciones como leídas. Inténtelo de nuevo.",
+    fr: "Impossible de marquer toutes les notifications comme lues. Veuillez réessayer.",
+  },
+  emptyTrash: {
+    en: "Could not empty the trash. Please try again.",
+    es: "No se pudo vaciar la papelera. Inténtelo de nuevo.",
+    fr: "Impossible de vider la corbeille. Veuillez réessayer.",
+  },
+  deleteNotification: {
+    en: "Could not move the notification to the trash. Please try again.",
+    es: "No se pudo mover la notificación a la papelera. Inténtelo de nuevo.",
+    fr: "Impossible de déplacer la notification dans la corbeille. Veuillez réessayer.",
+  },
+  restoreNotification: {
+    en: "Could not restore the notification. Please try again.",
+    es: "No se pudo restaurar la notificación. Inténtelo de nuevo.",
+    fr: "Impossible de restaurer la notification. Veuillez réessayer.",
+  },
+  fetchPreferences: {
+    en: "Could not load notification preferences. Please try again.",
+    es: "No se pudieron cargar las preferencias de notificación. Inténtelo de nuevo.",
+    fr: "Impossible de charger les préférences de notification. Veuillez réessayer.",
+  },
+  updatePreferences: {
+    en: "Could not save notification preferences. Please try again.",
+    es: "No se pudieron guardar las preferencias de notificación. Inténtelo de nuevo.",
+    fr: "Impossible d'enregistrer les préférences de notification. Veuillez réessayer.",
+  },
+} satisfies Record<string, PageTexts>);
+// cspell:enable
+
+// A failed background call is logged; the drawer keeps what it shows
+async function logFailure(failure: string, action: () => Promise<void>) {
   try {
     await action();
   } catch (error) {
     console.error(failure, error);
+  }
+}
+
+async function runAction(
+  failure: string,
+  errorText: PageTexts,
+  onActionError: ((error: string | null) => void) | undefined,
+  action: () => Promise<boolean>,
+) {
+  try {
+    const succeeded = await action();
+    if (succeeded) {
+      onActionError?.(null);
+    } else {
+      console.error(failure);
+      onActionError?.(pageText(errorText));
+    }
+  } catch (error) {
+    console.error(failure, error);
+    onActionError?.(pageText(errorText));
   }
 }
 
@@ -154,50 +215,94 @@ export function useNotificationList(api: NotificationApi | null) {
 interface NotificationChanges {
   api: NotificationApi | null;
   dispatch: Dispatch<NotificationListAction>;
+  onActionError?: (error: string | null) => void;
 }
 
 /** Marking as read and deleting, applied to the lists once the service agrees. */
-export function useNotificationChanges({ api, dispatch }: NotificationChanges) {
+export function useNotificationChanges({
+  api,
+  dispatch,
+  onActionError,
+}: NotificationChanges) {
   const markAsRead = useCallback(
-    (id: string) =>
-      logFailure("Failed to mark notification as read:", async () => {
-        if (await api?.markAsRead(id)) dispatch({ type: "read", id });
-      }),
-    [api, dispatch],
+    async (id: string) => {
+      if (!api) return;
+      await runAction(
+        "Failed to mark notification as read:",
+        NOTIFICATION_ACTION_ERRORS.markAsRead,
+        onActionError,
+        async () => {
+          const ok = await api.markAsRead(id);
+          if (ok) dispatch({ type: "read", id });
+          return ok;
+        },
+      );
+    },
+    [api, dispatch, onActionError],
   );
 
-  const markAllAsRead = useCallback(
-    () =>
-      logFailure("Failed to mark all notifications as read:", async () => {
-        if (await api?.markAllAsRead()) dispatch({ type: "allRead" });
-      }),
-    [api, dispatch],
-  );
+  const markAllAsRead = useCallback(async () => {
+    if (!api) return;
+    await runAction(
+      "Failed to mark all notifications as read:",
+      NOTIFICATION_ACTION_ERRORS.markAllAsRead,
+      onActionError,
+      async () => {
+        const ok = await api.markAllAsRead();
+        if (ok) dispatch({ type: "allRead" });
+        return ok;
+      },
+    );
+  }, [api, dispatch, onActionError]);
 
-  const emptyTrash = useCallback(
-    () =>
-      logFailure("Failed to empty trash:", async () => {
-        if (await api?.emptyTrash()) dispatch({ type: "trashEmptied" });
-      }),
-    [api, dispatch],
-  );
+  const emptyTrash = useCallback(async () => {
+    if (!api) return;
+    await runAction(
+      "Failed to empty trash:",
+      NOTIFICATION_ACTION_ERRORS.emptyTrash,
+      onActionError,
+      async () => {
+        const ok = await api.emptyTrash();
+        if (ok) dispatch({ type: "trashEmptied" });
+        return ok;
+      },
+    );
+  }, [api, dispatch, onActionError]);
 
   const deleteNotification = useCallback(
-    (id: string) =>
-      logFailure("Failed to delete notification:", async () => {
-        if (await api?.remove(id)) dispatch({ type: "trashed", id });
-      }),
-    [api, dispatch],
+    async (id: string) => {
+      if (!api) return;
+      await runAction(
+        "Failed to delete notification:",
+        NOTIFICATION_ACTION_ERRORS.deleteNotification,
+        onActionError,
+        async () => {
+          const ok = await api.remove(id);
+          if (ok) dispatch({ type: "trashed", id });
+          return ok;
+        },
+      );
+    },
+    [api, dispatch, onActionError],
   );
 
   // Back to the inbox: it leaves the trash shown, and counts again as
-  // unread when it was (ADM-N16)
+  // unread when it was
   const restoreNotification = useCallback(
-    (id: string) =>
-      logFailure("Failed to restore notification:", async () => {
-        if (await api?.restore(id)) dispatch({ type: "restored", id });
-      }),
-    [api, dispatch],
+    async (id: string) => {
+      if (!api) return;
+      await runAction(
+        "Failed to restore notification:",
+        NOTIFICATION_ACTION_ERRORS.restoreNotification,
+        onActionError,
+        async () => {
+          const ok = await api.restore(id);
+          if (ok) dispatch({ type: "restored", id });
+          return ok;
+        },
+      );
+    },
+    [api, dispatch, onActionError],
   );
 
   return useMemo(
@@ -219,26 +324,42 @@ export function useNotificationChanges({ api, dispatch }: NotificationChanges) {
 }
 
 /** The notification preferences of the signed-in user. */
-export function useNotificationPreferences(api: NotificationApi | null) {
+export function useNotificationPreferences(
+  api: NotificationApi | null,
+  onActionError?: (error: string | null) => void,
+) {
   const [preferences, setPreferences] =
     useState<UserNotificationPreferences | null>(null);
 
-  const fetchPreferences = useCallback(
-    () =>
-      logFailure("Failed to fetch preferences:", async () => {
-        const saved = await api?.preferences();
+  const fetchPreferences = useCallback(async () => {
+    if (!api) return;
+    await runAction(
+      "Failed to fetch preferences:",
+      NOTIFICATION_ACTION_ERRORS.fetchPreferences,
+      onActionError,
+      async () => {
+        const saved = await api.preferences();
         if (saved) setPreferences(saved);
-      }),
-    [api],
-  );
+        return saved !== null;
+      },
+    );
+  }, [api, onActionError]);
 
   const updatePreferences = useCallback(
-    (updates: Partial<UserNotificationPreferences>) =>
-      logFailure("Failed to update preferences:", async () => {
-        const saved = await api?.updatePreferences(updates);
-        if (saved) setPreferences(saved);
-      }),
-    [api],
+    async (updates: Partial<UserNotificationPreferences>) => {
+      if (!api) return;
+      await runAction(
+        "Failed to update preferences:",
+        NOTIFICATION_ACTION_ERRORS.updatePreferences,
+        onActionError,
+        async () => {
+          const saved = await api.updatePreferences(updates);
+          if (saved) setPreferences(saved);
+          return saved !== null;
+        },
+      );
+    },
+    [api, onActionError],
   );
 
   const clearPreferences = useCallback(() => setPreferences(null), []);

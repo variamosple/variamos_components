@@ -55,8 +55,13 @@ export interface AccessTokenProvider {
   /** A valid token, or null when the admin service cannot issue one. */
   get(): Promise<string | null>;
   /**
-   * Forgets the token: after a refusal of the service (401), or when the
-   * account changes. A request still on its way is not kept either.
+   * Drops a cached token that a service rejected with 401 without cancelling
+   * a newer refresh already in flight or replacing a newer cached token.
+   */
+  invalidate(rejectedToken?: string): void;
+  /**
+   * Forgets the token and cancels any refresh in flight, for example when
+   * the signed-in account changes.
    */
   clear(): void;
 }
@@ -118,6 +123,14 @@ export function createAccessTokenProvider({
         pending = asked;
       }
       return pending;
+    },
+    invalidate(rejectedToken?: string) {
+      if (
+        current &&
+        (rejectedToken === undefined || current.token === rejectedToken)
+      ) {
+        current = null;
+      }
     },
     clear() {
       current = null;

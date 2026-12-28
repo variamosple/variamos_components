@@ -237,4 +237,53 @@ describe("createAccessTokenProvider", () => {
 
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
+
+  it("invalidate(rejectedToken) preserves an in-flight refresh across concurrent 401s", async () => {
+    let resolveRefresh: (response: Response) => void = () => undefined;
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(okResponse("tok-old", "2026-10-17T10:15:00Z"))
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveRefresh = resolve;
+          }),
+      );
+    const provider = createAccessTokenProvider({
+      url,
+      fetchImpl,
+      now: () => start,
+    });
+
+    expect(await provider.get()).toBe("tok-old");
+
+    // Request 1 gets 401 and starts a single-flight refresh
+    provider.invalidate("tok-old");
+    const firstRetry = provider.get();
+    // Requests 2 and 3 also get 401 with tok-old while the refresh is in flight
+    provider.invalidate("tok-old");
+    const secondRetry = provider.get();
+    provider.invalidate("tok-old");
+    const thirdRetry = provider.get();
+
+    resolveRefresh(okResponse("tok-new", "2026-10-17T10:30:00Z"));
+
+    await expect(
+      Promise.all([firstRetry, secondRetry, thirdRetry]),
+    ).resolves.toEqual(["tok-new", "tok-new", "tok-new"]);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    // A late 401 carrying the old token does not evict the freshly cached token
+    provider.invalidate("tok-old");
+    await expect(provider.get()).resolves.toBe("tok-new");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    // invalidate() without a token drops the current cache
+    provider.invalidate();
+    fetchImpl.mockResolvedValueOnce(
+      okResponse("tok-next", "2026-10-17T10:45:00Z"),
+    );
+    await expect(provider.get()).resolves.toBe("tok-next");
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
 });

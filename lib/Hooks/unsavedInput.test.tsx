@@ -39,6 +39,65 @@ describe("isUnsavedInput", () => {
       isUnsavedInput({ target: { role: "" } }, { target: { role: "x" } }),
     ).toBe(true);
   });
+
+  it("compares Date, Set, and Map values accurately", () => {
+    const t1 = new Date("2026-12-28T10:00:00.000Z");
+    const t1Copy = new Date("2026-12-28T10:00:00Z");
+    const t2 = new Date("2026-12-28T11:00:00.000Z");
+    expect(isUnsavedInput({ due: t1 }, { due: t1Copy })).toBe(false);
+    expect(isUnsavedInput({ due: t1 }, { due: t2 })).toBe(true);
+    expect(
+      isUnsavedInput(
+        { due: new Date("invalid") },
+        { due: new Date("invalid") },
+      ),
+    ).toBe(false);
+    expect(isUnsavedInput({ due: new Date("invalid") }, { due: t1 })).toBe(
+      true,
+    );
+
+    expect(
+      isUnsavedInput(
+        { tags: new Set(["a", "b"]) },
+        { tags: new Set(["b", "a"]) },
+      ),
+    ).toBe(false);
+    expect(
+      isUnsavedInput({ tags: new Set(["a"]) }, { tags: new Set(["a", "b"]) }),
+    ).toBe(true);
+    expect(isUnsavedInput({ tags: new Set() }, { tags: new Set(["a"]) })).toBe(
+      true,
+    );
+
+    expect(
+      isUnsavedInput(
+        {
+          meta: new Map([
+            ["a", 1],
+            ["b", 2],
+          ]),
+        },
+        {
+          meta: new Map([
+            ["b", 2],
+            ["a", 1],
+          ]),
+        },
+      ),
+    ).toBe(false);
+    expect(
+      isUnsavedInput(
+        { meta: new Map([["a", 1]]) },
+        { meta: new Map([["a", 2]]) },
+      ),
+    ).toBe(true);
+    expect(
+      isUnsavedInput(
+        { meta: new Map([["at", t1]]) },
+        { meta: new Map([["at", t2]]) },
+      ),
+    ).toBe(true);
+  });
 });
 
 describe("useUnsavedInput", () => {

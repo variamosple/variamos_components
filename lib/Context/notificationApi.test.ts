@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import example from "./notification-realtime.example.json" with {
   type: "json",
 };
+import { createAccessTokenProvider } from "./notificationAccessToken";
 import {
   countsOf,
   createNotificationApi,
@@ -111,6 +112,7 @@ describe("createNotificationApi", () => {
   it.each([
     ["markAsRead", "/notifications/n-1/read", "PATCH"],
     ["remove", "/notifications/n-1", "DELETE"],
+    ["restore", "/notifications/n-1/restore", "PATCH"],
   ] as const)("%s calls %s with %s", async (action, path, method) => {
     const fetchImpl = vi.fn<typeof fetch>(() => json({}));
 
@@ -119,6 +121,24 @@ describe("createNotificationApi", () => {
     const [url, init] = fetchImpl.mock.calls[0] ?? [];
     expect(url).toBe(`https://notifications.test${path}`);
     expect(init?.method).toBe(method);
+  });
+
+  it("encodes notification identifiers in path segments", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(() => json({}));
+    const api = apiWith(fetchImpl);
+    const unsafeId = "../read-all?foo=1#bar";
+    const encoded = encodeURIComponent(unsafeId);
+
+    await api.markAsRead(unsafeId);
+    await api.remove(unsafeId);
+    await api.restore(unsafeId);
+
+    const urls = fetchImpl.mock.calls.map(([url]) => String(url));
+    expect(urls).toEqual([
+      `https://notifications.test/notifications/${encoded}/read`,
+      `https://notifications.test/notifications/${encoded}`,
+      `https://notifications.test/notifications/${encoded}/restore`,
+    ]);
   });
 
   it.each([
@@ -223,6 +243,64 @@ describe("a refused access token (CMP-18)", () => {
     await expect(api.markAsRead("n-1")).resolves.toBe(false);
     expect(onUnauthorized).not.toHaveBeenCalled();
     expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it("renews once across concurrent 401 responses without cancelling in-flight refresh", async () => {
+    const start = Date.parse("2026-10-17T10:00:00Z");
+    const tokenFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          data: { token: "t-old", expiresAt: "2026-10-17T10:15:00Z" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          data: { token: "t-new", expiresAt: "2026-10-17T10:30:00Z" },
+        }),
+      );
+    const provider = createAccessTokenProvider({
+      url: "https://admin.test/v1/notifications/access-token",
+      fetchImpl: tokenFetch,
+      now: () => start,
+    });
+    const serviceFetch = vi.fn<typeof fetch>((input, init) => {
+      const auth = new Headers(init?.headers).get("Authorization");
+      if (auth !== "Bearer t-new") return json({ message: "Expired" }, 401);
+      const url = String(input);
+      if (url.endsWith("/counts")) {
+        return json({ unread: 1, inbox: 1, trash: 0 });
+      }
+      if (url.endsWith("/preferences")) {
+        return json({
+          emailEnabled: true,
+          inAppEnabled: true,
+          mutedEventTypes: [],
+        });
+      }
+      return json([item]);
+    });
+    const api = createNotificationApi({
+      apiUrl: "https://notifications.test",
+      getHeaders: async (): Promise<Record<string, string>> => {
+        const token = await provider.get();
+        return token ? { Authorization: `Bearer ${token}` } : {};
+      },
+      onUnauthorized: (rejectedToken) => provider.invalidate(rejectedToken),
+      fetchImpl: serviceFetch,
+    });
+
+    const [list, counts, preferences] = await Promise.all([
+      api.list({ folder: "inbox", page: 1, limit: 10 }),
+      api.counts(),
+      api.preferences(),
+    ]);
+
+    expect(list?.map((n) => n.id)).toEqual(["n-1"]);
+    expect(counts).toEqual({ unread: 1, inbox: 1, trash: 0 });
+    expect(preferences?.emailEnabled).toBe(true);
+    // Initial fetch + single shared refresh
+    expect(tokenFetch).toHaveBeenCalledTimes(2);
   });
 });
 

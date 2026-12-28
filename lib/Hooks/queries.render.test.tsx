@@ -1,7 +1,12 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PagedModel, ResponseModel } from "../Model";
-import { QUERY_FAILED } from "./queryError";
+import {
+  errorOfFailure,
+  errorOfResponse,
+  QUERY_ERROR_TEXTS,
+  QUERY_FAILED,
+} from "./queryError";
 import { filterOfPage, usePaginatedQuery } from "./usePaginatedQuery";
 import { useQuery } from "./useQuery";
 
@@ -201,5 +206,73 @@ describe("filterOfPage", () => {
     expect(next).toBeInstanceOf(UsersFilter);
     expect(next).toMatchObject({ name: "ada", pageNumber: 4 });
     expect(filter.pageNumber).toBe(1);
+  });
+});
+
+describe("queryError", () => {
+  afterEach(() => {
+    document.documentElement.lang = "";
+  });
+
+  it("hides raw technical messages from rejected requests", () => {
+    expect(errorOfFailure(new Error("Network Error"))).toBe(
+      QUERY_ERROR_TEXTS.network.en,
+    );
+    expect(errorOfFailure(new TypeError("Failed to fetch"))).toBe(
+      QUERY_ERROR_TEXTS.network.en,
+    );
+    expect(errorOfFailure(new Error("timeout of 30000ms exceeded"))).toBe(
+      QUERY_ERROR_TEXTS.timeout.en,
+    );
+    expect(
+      errorOfFailure(
+        Object.assign(new Error("aborted"), { code: "ECONNABORTED" }),
+      ),
+    ).toBe(QUERY_ERROR_TEXTS.timeout.en);
+    expect(
+      errorOfFailure(new TypeError("Cannot read properties of undefined")),
+    ).toBe(QUERY_ERROR_TEXTS.failed.en);
+    expect(
+      errorOfFailure(new Error("connect ECONNREFUSED 127.0.0.1:3000")),
+    ).toBe(QUERY_ERROR_TEXTS.failed.en);
+  });
+
+  it("sanitizes raw technical messages in ResponseModel while keeping domain messages", () => {
+    expect(
+      errorOfResponse(new ResponseModel(undefined, 500, "Network Error")),
+    ).toBe(QUERY_ERROR_TEXTS.network.en);
+    expect(
+      errorOfResponse(
+        new ResponseModel(undefined, 504, "timeout of 15000ms exceeded"),
+      ),
+    ).toBe(QUERY_ERROR_TEXTS.timeout.en);
+    expect(
+      errorOfResponse(
+        new ResponseModel(undefined, 500, "TypeError: Cannot read properties"),
+      ),
+    ).toBe(QUERY_ERROR_TEXTS.failed.en);
+    expect(errorOfResponse(new ResponseModel(undefined, 500, ""))).toBe(
+      QUERY_ERROR_TEXTS.failed.en,
+    );
+    expect(
+      errorOfResponse(
+        new ResponseModel(undefined, 409, "Email already in use"),
+      ),
+    ).toBe("Email already in use");
+  });
+
+  it("follows the language of the page (es and fr)", () => {
+    document.documentElement.lang = "es-CO";
+    expect(errorOfFailure(new Error("Network Error"))).toBe(
+      QUERY_ERROR_TEXTS.network.es,
+    );
+    expect(errorOfFailure(new Error("timeout of 5000ms exceeded"))).toBe(
+      QUERY_ERROR_TEXTS.timeout.es,
+    );
+
+    document.documentElement.lang = "fr";
+    expect(
+      errorOfFailure(new TypeError("Cannot read properties of null")),
+    ).toBe(QUERY_ERROR_TEXTS.failed.fr);
   });
 });

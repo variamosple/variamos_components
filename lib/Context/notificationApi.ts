@@ -96,12 +96,22 @@ export interface NotificationApiOptions {
   apiUrl: string;
   getHeaders: () => Promise<Record<string, string>>;
   /**
-   * Called when the service refuses the access token (401), before the
-   * call is sent once more with new headers (CMP-18).
+   * Called when the service refuses the access token (401), with the
+   * rejected bearer token when present, before retrying once with new headers.
    */
-  onUnauthorized?: () => void;
+  onUnauthorized?: (rejectedToken?: string) => void;
   fetchImpl?: typeof fetch;
 }
+
+const bearerTokenOf = (headers: Record<string, string>): string | undefined => {
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === "authorization") {
+      const match = /^Bearer\s+(.+)$/i.exec(value);
+      return match?.[1];
+    }
+  }
+  return undefined;
+};
 
 export interface NotificationPage {
   folder: NotificationFolder;
@@ -121,18 +131,21 @@ export function createNotificationApi({
 }: NotificationApiOptions) {
   // The recipient is the user of the access token: the service reads it
   // there, never from the address
-  const call = async (path: string, method?: string, body?: string) =>
-    fetchImpl(`${apiUrl}/notifications${path}`, {
+  const call = async (path: string, method?: string, body?: string) => {
+    const headers = await getHeaders();
+    const response = await fetchImpl(`${apiUrl}/notifications${path}`, {
       method,
-      headers: await getHeaders(),
+      headers,
       body,
     });
+    return { response, headers };
+  };
   const send = async (path: string, method?: string, body?: string) => {
-    let response = await call(path, method, body);
+    let { response, headers } = await call(path, method, body);
     // An expired token (late clock, admin restarted): a new one, once
     if (response.status === 401 && onUnauthorized) {
-      onUnauthorized();
-      response = await call(path, method, body);
+      onUnauthorized(bearerTokenOf(headers));
+      ({ response } = await call(path, method, body));
     }
     return response.ok ? response : null;
   };
@@ -145,9 +158,12 @@ export function createNotificationApi({
       page,
       limit,
     }: NotificationPage): Promise<NotificationItem[] | null> {
-      const data = await readJson(
-        await send(`?page=${page}&limit=${limit}&folder=${folder}`),
-      );
+      const query = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+        folder,
+      }).toString();
+      const data = await readJson(await send(`?${query}`));
       if (!Array.isArray(data)) return null;
       return data
         .map(notificationItemOf)
@@ -158,7 +174,7 @@ export function createNotificationApi({
       return countsOf(await readJson(await send("/counts")));
     },
     async markAsRead(id: string): Promise<boolean> {
-      return (await send(`/${id}/read`, "PATCH")) !== null;
+      return (await send(`/${encodeURIComponent(id)}/read`, "PATCH")) !== null;
     },
     async markAllAsRead(): Promise<boolean> {
       return (await send("/read-all", "PATCH")) !== null;
@@ -167,10 +183,12 @@ export function createNotificationApi({
       return (await send("/trash", "DELETE")) !== null;
     },
     async remove(id: string): Promise<boolean> {
-      return (await send(`/${id}`, "DELETE")) !== null;
+      return (await send(`/${encodeURIComponent(id)}`, "DELETE")) !== null;
     },
     async restore(id: string): Promise<boolean> {
-      return (await send(`/${id}/restore`, "PATCH")) !== null;
+      return (
+        (await send(`/${encodeURIComponent(id)}/restore`, "PATCH")) !== null
+      );
     },
     async preferences(): Promise<UserNotificationPreferences | null> {
       return preferencesOf(await readJson(await send("/preferences")));
