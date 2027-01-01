@@ -8,7 +8,7 @@ import {
   sessionInfoOf,
   userOf,
 } from "../../../test/renderWithContexts";
-import { Events } from "../../Common";
+import { Events } from "../../Common/Events";
 import { useUnsavedInput } from "../../Hooks/unsavedInput";
 import { ResponseModel } from "../../Model";
 import { Header, openBugReport } from "./index";

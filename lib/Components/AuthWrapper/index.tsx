@@ -9,12 +9,13 @@ import {
 import { Alert, Button, Spinner } from "react-bootstrap";
 import { createPortal } from "react-dom";
 import { type PageTexts, pageText } from "../../Common/pageText";
-import { useRouter, useSession } from "../../Context";
 import { useClearSession } from "../../Context/clearSessionContext";
+import { useRouter } from "../../Context/RouterContext";
+import { useSession } from "../../Context/SessionContext";
 import { addressWithoutToken } from "./addressWithoutToken";
 import { useTopDialogSlot } from "./topDialog";
 
-interface AuthWrapperProps {
+export interface AuthWrapperProps {
   redirectPath: string;
   children?: ReactNode;
 }

@@ -49,7 +49,7 @@ export function renderTemplateText(
 }
 
 /** Shown for a template this version does not know. */
-export const UNKNOWN_TEMPLATE_TITLE = "New notification";
+const UNKNOWN_TEMPLATE_TITLE = "New notification";
 
 /**
  * The title and body shown for a notification. A template unknown to this

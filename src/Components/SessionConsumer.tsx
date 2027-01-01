@@ -1,4 +1,4 @@
-import { useSession } from "../../lib/main";
+import { useSession } from "../../lib/session";
 
 export const SessionConsumer = () => {
   const { user, isLoading } = useSession();

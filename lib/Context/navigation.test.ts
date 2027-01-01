@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Events } from "../Common";
+import { Events } from "../Common/Events";
 import { isAbsoluteUrl } from "./RouterContext";
 import { publishNavigation } from "./useWatchedSession";
 

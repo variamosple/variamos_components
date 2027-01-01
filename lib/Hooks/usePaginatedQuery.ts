@@ -47,6 +47,10 @@ const pageCount = (total: number, pageSize?: number) => {
   return pageSize && pageSize > 0 ? Math.ceil(total / pageSize) : 1;
 };
 
+/**
+ * Legacy pagination hook kept for 1.x compatibility. Prefer a dedicated
+ * data-fetching library such as TanStack Query in new code.
+ */
 export function usePaginatedQuery<Filter extends PagedModel, Response>({
   queryFunction,
   initialPage = 1,

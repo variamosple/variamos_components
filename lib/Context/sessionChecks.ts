@@ -23,13 +23,13 @@ export interface LastAnswer {
 }
 
 /** An answer this recent is not asked again at once. */
-export const FRESH_ANSWER_MS = 5_000;
+const FRESH_ANSWER_MS = 5_000;
 
 /**
  * Before a session token ends, a hidden tab checks the session once, so that
  * the admin renews the token that the timers of the page still use.
  */
-export const RENEW_BEFORE_END_MS = 60_000;
+const RENEW_BEFORE_END_MS = 60_000;
 
 /** Time between two checks of a hidden tab, for a token of `lifetimeMs`. */
 export const hiddenCheckInterval = (lifetimeMs: number) =>

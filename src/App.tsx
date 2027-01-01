@@ -3,7 +3,7 @@ import {
   ResponseModel,
   type SessionInfoResponse,
   SessionProvider,
-} from "../lib/main";
+} from "../lib/session";
 import "./App.css";
 import { SessionConsumer } from "./Components/SessionConsumer";
 

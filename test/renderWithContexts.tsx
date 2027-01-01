@@ -2,13 +2,13 @@ import { render } from "@testing-library/react";
 import axe from "axe-core";
 import type { ReactElement, ReactNode } from "react";
 import { vi } from "vitest";
+import { MenuContext } from "../lib/Context/MenuContext";
+import { NotificationProvider } from "../lib/Context/NotificationContext";
 import {
-  MenuContext,
-  NotificationProvider,
   RouterContext,
   type RouterContextProps,
-  SessionProvider,
-} from "../lib/Context";
+} from "../lib/Context/RouterContext";
+import { SessionProvider } from "../lib/Context/SessionContext";
 import {
   type Menu,
   type MenuSubItem,

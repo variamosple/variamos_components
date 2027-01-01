@@ -14,6 +14,3 @@ export interface SignInResponse {
    */
   guestSecret?: string;
 }
-
-/** @deprecated Use `SignInResponse` instead. */
-export type singInResponse = SignInResponse;

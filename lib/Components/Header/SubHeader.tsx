@@ -1,7 +1,9 @@
 import { type FC, useMemo } from "react";
 import { Container, Nav, Navbar } from "react-bootstrap";
 import { isAllowedFor } from "../../Common/isAllowedFor";
-import { useMenu, useRouter, useSession } from "../../Context";
+import { useMenu } from "../../Context/MenuContext";
+import { useRouter } from "../../Context/RouterContext";
+import { useSession } from "../../Context/SessionContext";
 
 export const SubHeader: FC<unknown> = () => {
   const { navigate } = useRouter();

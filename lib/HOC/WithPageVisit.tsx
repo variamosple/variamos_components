@@ -1,5 +1,5 @@
 import React from "react";
-import { Events } from "../Common";
+import { Events } from "../Common/Events";
 import { PAGE_VISIT_EVENT } from "../Context/AnalyticsContext";
 
 export function withPageVisit<T extends object>(

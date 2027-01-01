@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sessionInfoOf, userOf } from "../../test/renderWithContexts";
-import { Events } from "../Common";
+import { Events } from "../Common/Events";
 import { ResponseModel, type SignInResponse } from "../Model";
 import { SessionProvider, useSession } from "./SessionContext";
 
