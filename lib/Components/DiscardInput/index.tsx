@@ -14,7 +14,7 @@ interface DiscardConfirmationOptions extends UnsavedInputOptions {
 }
 
 /**
- * Closing a form that holds unsaved input asks first (UX-08): give
+ * Closing a form that holds unsaved input asks first: give
  * `requestClose` to every way of closing (close button, Cancel, Escape, a
  * click outside), and show `DiscardInputPrompt` while `isConfirming`. A
  * form without input closes at once. The form is also said to hold input

@@ -4,7 +4,7 @@
   position: absolute;
 }
 
-/* Shown above the navbar once it has the focus (ADM-N15) */
+/* Shown above the navbar once it has the focus */
 .skipLink:focus {
   position: absolute;
   top: 0.5rem;

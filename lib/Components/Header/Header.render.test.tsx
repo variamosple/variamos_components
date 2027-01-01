@@ -56,7 +56,7 @@ describe("Header", () => {
     });
   });
 
-  it("works without a NotificationProvider, without the bell (CMP-05)", async () => {
+  it("works without a NotificationProvider, without the bell", async () => {
     renderWithContexts(<Header signInUrl="/login" />, { user: userOf() });
 
     expect(
@@ -323,7 +323,7 @@ describe("Header", () => {
       .getAllByRole("option")
       .map((option) => option.textContent);
 
-  it("opens the bug form at once, then shows the categories of the admin (EV-41)", async () => {
+  it("opens the bug form at once, then shows the categories of the admin", async () => {
     let answerCategories: (response: Response) => void = () => undefined;
     const categories = (input: RequestInfo | URL) =>
       String(input) === "/bugs/categories"

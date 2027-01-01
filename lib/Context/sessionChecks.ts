@@ -12,7 +12,7 @@ export const UNAVAILABLE_ANSWER: SessionAnswer = { kind: "unavailable" };
 /**
  * The answer of a check, or undefined when a newer check, a sign-in or a
  * sign out came since it was asked: an older answer is never applied over a
- * newer state (CMP-07).
+ * newer state.
  */
 export type CheckAnswer = SessionAnswer | undefined;
 
@@ -22,12 +22,12 @@ export interface LastAnswer {
   at: number;
 }
 
-/** An answer this recent is not asked again at once (CMP-06). */
+/** An answer this recent is not asked again at once. */
 export const FRESH_ANSWER_MS = 5_000;
 
 /**
  * Before a session token ends, a hidden tab checks the session once, so that
- * the admin renews the token that the timers of the page still use (CMP-17).
+ * the admin renews the token that the timers of the page still use.
  */
 export const RENEW_BEFORE_END_MS = 60_000;
 
@@ -210,7 +210,7 @@ export function useSessionChecks(
   /**
    * Checks the session now, after a refusal of a service (401). Resolves to
    * true when the session is open for the account shown: the request
-   * refused can then be sent again once (CMP-17).
+   * refused can then be sent again once.
    */
   return useCallback(
     (): Promise<boolean> =>

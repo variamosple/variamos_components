@@ -37,7 +37,7 @@ export const NotificationCard: FC<NotificationCardProps> = ({
 }) => {
   const { title, body } = notificationTextOf(item);
   const isUnread = inInbox && !item.isRead;
-  // The card is an article named by its title (CMP-11)
+  // The card is an article named by its title
   const titleId = useId();
 
   return (

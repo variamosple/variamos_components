@@ -38,7 +38,7 @@ interface NotificationContextType {
   notifications: NotificationItem[];
   /**
    * The unread notifications of the inbox, counted by the service whatever
-   * page is loaded (CMP-03); from the first page with an older service.
+   * page is loaded; from the first page with an older service.
    */
   unreadCount: number;
   /** The counts of the service; null until it answers, or when too old. */
@@ -52,12 +52,12 @@ interface NotificationContextType {
   hasMore: boolean;
   /**
    * The last load of the folder shown failed (refused, no network): the
-   * drawer says so instead of showing an empty folder (CMP-04).
+   * drawer says so instead of showing an empty folder.
    */
   loadFailed: boolean;
   /**
    * The live updates are down (no network, service restarting): the list
-   * is loaded again once the socket is back (ADM-N11).
+   * is loaded again once the socket is back.
    */
   isOffline: boolean;
   /**
@@ -190,10 +190,10 @@ export const NotificationProvider: FC<NotificationProviderProps> = ({
   const session = useSession();
   // While the page still shows an account that is no longer the one of the
   // browser, it has no notifications: the cookie is the one of the other
-  // account (CMP-02)
+  // account
   const userId = session.isAccountChanged ? undefined : session.user?.id;
   // One token per account: the token of the previous account is never
-  // used for the next one (CMP-01)
+  // used for the next one
   const tokenProvider = useMemo(
     () =>
       adminApiUrl && userId
@@ -273,7 +273,7 @@ export const NotificationProvider: FC<NotificationProviderProps> = ({
 
 /**
  * Whether a NotificationProvider is around: the header shows the bell and
- * the drawer only then, and works without one (CMP-05).
+ * the drawer only then, and works without one.
  */
 export const useHasNotifications = (): boolean =>
   useContext(NotificationContext) !== undefined;

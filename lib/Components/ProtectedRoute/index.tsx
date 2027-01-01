@@ -15,9 +15,9 @@ interface ProtectedRouteProps {
 
 /**
  * Shows its page to a signed-in user who has one of the permissions and one
- * of the roles listed, with the rule of the menu (isAllowedFor, CMP-10);
+ * of the roles listed, with the rule of the menu (isAllowedFor);
  * otherwise it goes to `notAuthorizedPath`, in place of the refused page in
- * the history, so that "Back" does not open it again (FRS-19).
+ * the history, so that "Back" does not open it again.
  *
  * It does not check the sign in: put it inside an AuthWrapper, which sends a
  * visitor to the sign-in page. Without a session, a page that asks nothing is

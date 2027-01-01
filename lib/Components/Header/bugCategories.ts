@@ -5,7 +5,7 @@ import { bugReportUrl } from "./submitBugReport";
 /**
  * The categories the admin accepted when this version was published: the
  * form shows them at once, and keeps them when the admin list cannot be
- * read (EV-41).
+ * read.
  */
 export const FALLBACK_BUG_CATEGORIES: readonly string[] = Object.freeze([
   "Editor",

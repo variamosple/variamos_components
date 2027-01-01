@@ -34,7 +34,7 @@ const textOf = (value: unknown): string => {
 
 /**
  * Fills the {{name}} of a template with the variables, in one pass: a value
- * that holds a {{name}} itself is shown as it is (CMP-14). A missing
+ * that holds a {{name}} itself is shown as it is. A missing
  * variable, an object or a list gives an empty text, never "{{name}}" or
  * "[object Object]".
  */
@@ -54,7 +54,7 @@ export const UNKNOWN_TEMPLATE_TITLE = "New notification";
 /**
  * The title and body shown for a notification. A template unknown to this
  * version (added in the service since) shows the title and body given in
- * its variables, if any, and never its technical key (CMP-14).
+ * its variables, if any, and never its technical key.
  */
 export function notificationTextOf(item: NotificationItem) {
   const template = CLIENT_TEMPLATES[item.templateKey];

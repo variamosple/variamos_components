@@ -27,8 +27,8 @@ export const SIGN_OUT_TEXTS = Object.freeze({
 /**
  * Signing out from the menu. It leaves the page for the sign-in page,
  * which drops the input of its forms: with unsaved input, it asks first,
- * as leaving the page does (ADR-0076). A failed sign out is said: before,
- * nothing happened (ADM-N14).
+ * as leaving the page does. A failed sign out is said: before,
+ * nothing happened.
  */
 export function useSignOut(logout: () => Promise<boolean>) {
   const [failed, setFailed] = useState(false);

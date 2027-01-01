@@ -3,7 +3,7 @@ import { Events } from "../Common";
 import { isAbsoluteUrl } from "./RouterContext";
 import { publishNavigation } from "./useWatchedSession";
 
-describe("isAbsoluteUrl (FRS-23)", () => {
+describe("isAbsoluteUrl", () => {
   it.each([
     "https://variamos.example/app/",
     "http://localhost:3000/login",
@@ -23,7 +23,7 @@ describe("isAbsoluteUrl (FRS-23)", () => {
   });
 });
 
-describe("publishNavigation (FRS-23)", () => {
+describe("publishNavigation", () => {
   const navigation = vi.fn();
   const onNavigate = (event: CustomEvent<string>) => navigation(event.detail);
 

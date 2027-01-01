@@ -3,7 +3,7 @@ import type { MenuItemBase, SessionUser } from "../Model";
 /**
  * Whether the user may see a menu entry or open a page: each list that is
  * given and not empty asks one of its values; an empty or absent list asks
- * nothing, as in variamos-security (CMP-10). An entry without roles nor
+ * nothing, as in variamos-security. An entry without roles nor
  * permissions is for everyone, even a visitor without a session.
  */
 export function isAllowedFor(

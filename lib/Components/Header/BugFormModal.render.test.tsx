@@ -246,7 +246,7 @@ describe("BugFormModal", () => {
     expect(screen.getByLabelText("Title *")).toHaveValue("Crash");
   });
 
-  describe("when the list of categories changes while it is open (EV-41)", () => {
+  describe("when the list of categories changes while it is open", () => {
     const renderWith = (categories: readonly string[]) => {
       const onSubmit = vi.fn();
       const form = (list: readonly string[]) => (

@@ -14,8 +14,8 @@ export interface FolderList {
 }
 
 /**
- * The inbox and the trash, each with its own list (CMP-04), and the counts
- * of the service (CMP-03).
+ * The inbox and the trash, each with its own list, and the counts
+ * of the service.
  */
 export interface NotificationListState {
   /** The folder shown by the drawer. */

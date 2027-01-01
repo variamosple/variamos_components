@@ -125,7 +125,7 @@ describe("createAccessTokenProvider", () => {
     ["on time", 0],
     ["20 minutes early", 20],
   ])(
-    "counts the lifetime of the token on a clock %s (CMP-18)",
+    "counts the lifetime of the token on a clock %s",
     async (_label, offsetMinutes) => {
       // The admin signs at 10:00 for 15 minutes; the browser reads its own
       // clock, off by offsetMinutes
@@ -193,7 +193,7 @@ describe("createAccessTokenProvider", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  it("drops the answer of a request made before clear() (CMP-01)", async () => {
+  it("drops the answer of a request made before clear()", async () => {
     let answer: (response: Response) => void = () => undefined;
     const fetchImpl = vi
       .fn()

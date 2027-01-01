@@ -223,7 +223,7 @@ describe("NotificationDrawer", () => {
     expect(bell()).toHaveTextContent("1");
   });
 
-  it("keeps a notification received live out of the trash shown (CMP-04)", async () => {
+  it("keeps a notification received live out of the trash shown", async () => {
     const { drawer } = await openDrawer();
     await openTrash(drawer);
 
@@ -236,7 +236,7 @@ describe("NotificationDrawer", () => {
     expect(within(drawer).queryByTitle("Mark as read")).not.toBeInTheDocument();
   });
 
-  it("shows the unread count of the service beyond the first page (CMP-03)", async () => {
+  it("shows the unread count of the service beyond the first page", async () => {
     const { drawer, calls } = await openDrawer(inboxOf(35, 25));
 
     await waitFor(() =>
@@ -284,7 +284,7 @@ describe("NotificationDrawer", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("says when the service refuses the list, and loads it again (CMP-04)", async () => {
+  it("says when the service refuses the list, and loads it again", async () => {
     const { drawer, recover } = await openDrawer(undefined, undefined, {
       listStatus: 500,
     });

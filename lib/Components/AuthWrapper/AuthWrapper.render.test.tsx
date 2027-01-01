@@ -64,7 +64,7 @@ describe("AuthWrapper", () => {
     );
   });
 
-  it("sends to sign in when session-info answers the 401 of a closed account (TRV-79)", async () => {
+  it("sends to sign in when session-info answers the 401 of a closed account", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const router = routerOf();
     // The body of variamos_ms_admin, as the admin interface reads it
@@ -101,7 +101,7 @@ describe("AuthWrapper", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("does not leave a page that is gone before its sign-in (CMP-07)", async () => {
+  it("does not leave a page that is gone before its sign-in", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const router = routerOf();
     const { unmount } = renderWithContexts(
@@ -118,7 +118,7 @@ describe("AuthWrapper", () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it("sends to sign in again after a session that came back (CMP-07)", async () => {
+  it("sends to sign in again after a session that came back", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let isHidden = false;
     Object.defineProperty(document, "hidden", {
@@ -190,7 +190,7 @@ describe("ProtectedRoute", () => {
     expect(await screen.findByText("Users")).toBeInTheDocument();
   });
 
-  it("sends a user without the permission to the refusal page, in place of the page (FRS-19)", async () => {
+  it("sends a user without the permission to the refusal page, in place of the page", async () => {
     const router = routerOf();
     renderWithContexts(
       <ProtectedRoute
@@ -208,7 +208,7 @@ describe("ProtectedRoute", () => {
     expect(screen.queryByText("Users")).not.toBeInTheDocument();
   });
 
-  it("asks one of the roles listed, as the menu (CMP-10)", async () => {
+  it("asks one of the roles listed, as the menu", async () => {
     const router = routerOf();
     renderWithContexts(
       <ProtectedRoute

@@ -10,7 +10,7 @@ export interface NotificationBellProps {
 
 /**
  * The name of the bell, with the unread count that its badge shows: the
- * name of a button replaces its content for a screen reader (CMP-11).
+ * name of a button replaces its content for a screen reader.
  */
 export const bellLabelOf = (unreadCount: number): string =>
   unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications";

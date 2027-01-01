@@ -5,7 +5,7 @@ import {
   toggleMuted,
 } from "./mutedEventTypes";
 
-describe("muted event types (EV-99)", () => {
+describe("muted event types", () => {
   it("offers the template key the administration sends", () => {
     expect(MUTABLE_EVENT_TYPES.map((event) => event.key)).toContain(
       "admin_alert",

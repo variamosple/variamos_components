@@ -2,7 +2,7 @@ import { fieldOf } from "../Common/fieldOf";
 
 /**
  * Short-lived token used to call the notification service, issued by the
- * admin service to the signed-in user (ADR-0001 of the admin module).
+ * admin service to the signed-in user.
  */
 interface KeptToken {
   token: string;
@@ -73,7 +73,7 @@ export interface AccessTokenProvider {
  * The end of a token is counted on the clock of this browser, from the
  * moment it was asked, with the lifetime the token gives: a clock that is
  * late or early no longer makes it used past its end, or asked before every
- * call (CMP-18). A token without that lifetime falls back on `expiresAt`.
+ * call. A token without that lifetime falls back on `expiresAt`.
  */
 export function createAccessTokenProvider({
   url,
@@ -83,7 +83,7 @@ export function createAccessTokenProvider({
 }: AccessTokenProviderOptions): AccessTokenProvider {
   let current: KeptToken | null = null;
   let pending: Promise<string | null> | null = null;
-  // Raised by clear(): an answer to an older request is dropped (CMP-01)
+  // Raised by clear(): an answer to an older request is dropped
   let generation = 0;
 
   const request = async (): Promise<string | null> => {

@@ -38,7 +38,7 @@ interface NotificationListProps {
   onRetry: () => void;
 }
 
-/** Shown when the service refuses the list or cannot be reached (CMP-04). */
+/** Shown when the service refuses the list or cannot be reached. */
 export const LOAD_FAILED =
   "Notifications could not be loaded. Check your connection, then try again.";
 
@@ -147,13 +147,13 @@ interface FolderActionsProps {
   onEmptyTrash: () => void;
 }
 
-/** Asked before the trash is emptied: nothing brings it back (ADM-N16). */
+/** Asked before the trash is emptied: nothing brings it back. */
 export const EMPTY_TRASH_QUESTION =
   "Delete every notification in the trash for good? This cannot be undone.";
 
 /**
  * The question before emptying the trash, with the number of notifications
- * deleted: the drawer shows one page of them only (CMP-03).
+ * deleted: the drawer shows one page of them only.
  */
 export function emptyTrashQuestionOf(trashCount: number | null): string {
   if (trashCount === null) return EMPTY_TRASH_QUESTION;

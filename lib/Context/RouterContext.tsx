@@ -22,7 +22,7 @@ export const getBasePath = () =>
 /**
  * Whether the address leaves the application: a web address (http or
  * https) with a host. "javascript://…" and "data://…" are not: a router
- * that opens the absolute addresses never runs them (FRS-23).
+ * that opens the absolute addresses never runs them.
  */
 export const isAbsoluteUrl = (url: string) => /^https?:\/\/[^/]+/i.test(url);
 

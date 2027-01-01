@@ -76,7 +76,7 @@ class FakeSocket implements NotificationSocketClient {
   }
 }
 
-describe("connectNotificationSocket (NOT-08)", () => {
+describe("connectNotificationSocket", () => {
   let socket: FakeSocket;
   let provider: AccessTokenProvider;
   let handlers: {

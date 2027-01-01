@@ -53,8 +53,7 @@ const AttachmentField: FC<AttachmentFieldProps> = ({
   return (
     <>
       {/* A cancelled file dialog empties the input: the form follows
-          it, so that no file is sent that the reporter no longer sees
-          (UX-34, EV-84) */}
+          it, so that no file is sent that the reporter no longer sees */}
       <Form.Control
         type="file"
         ref={fileInputRef}
@@ -124,7 +123,7 @@ const BugFormFooter: FC<BugFormFooterProps> = ({
 
 /**
  * The fields of the form, set again each time it opens. The list of
- * categories can change while it is open (EV-41): the category chosen stays
+ * categories can change while it is open: the category chosen stays
  * while the list holds it, and only the category follows the list, never
  * the text typed.
  */
@@ -157,8 +156,8 @@ function useBugFields(
     }
   }, [show, prefill]);
 
-  // A report with input asks before it is closed (UX-08), and the session
-  // keeps the page while it holds input (TRV-65). What it opened with is
+  // A report with input asks before it is closed, and the session
+  // keeps the page while it holds input. What it opened with is
   // not input: a filled form left as it is closes at once.
   const holdsInput =
     show &&
@@ -223,7 +222,7 @@ export const BugFormModal: FC<BugFormModalProps> = ({
     onClose: onHide,
     keptOnNavigation: true,
   });
-  // No way to close while sending, as Cancel is locked (EV-84)
+  // No way to close while sending, as Cancel is locked
   const requestClose = isSubmitting ? undefined : closing.requestClose;
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {

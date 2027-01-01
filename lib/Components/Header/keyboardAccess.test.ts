@@ -9,7 +9,7 @@ const click = {
   metaKey: false,
 };
 
-describe("focusMainContent (ADM-N15)", () => {
+describe("focusMainContent", () => {
   it("gives the focus to the main content", () => {
     const focus = vi.fn();
     const getElementById = vi.fn(() => ({ focus }) as unknown as HTMLElement);

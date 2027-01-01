@@ -1,6 +1,6 @@
 export * from "./AuthWrapper";
 export * from "./ConfirmationModal";
-// The component is the default export of its file: named here (CMP-05)
+// The component is the default export of its file: named here
 export { default as ConfirmationModal } from "./ConfirmationModal";
 export * from "./DialogErrorBoundary";
 export * from "./DiscardInput";

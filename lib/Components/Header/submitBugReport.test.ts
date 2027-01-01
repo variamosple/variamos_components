@@ -130,7 +130,7 @@ describe("BUG_COMPONENTS", () => {
       new Response("<html>Bad gateway</html>", { status: 502 }),
       serverRefused(502),
     ],
-  ])("says why with %s (CMP-13)", async (_case, response, message) => {
+  ])("says why with %s", async (_case, response, message) => {
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => undefined);

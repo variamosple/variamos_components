@@ -13,7 +13,7 @@ export interface NotificationSocketOptions {
 /**
  * Options of the notification socket. The access token is read again on
  * every (re)connection; the room is the user of the token, so no user id
- * is sent (ADR-0001).
+ * is sent.
  */
 export const notificationSocketOptions = (
   tokenProvider: AccessTokenProvider | null,
@@ -23,8 +23,8 @@ export const notificationSocketOptions = (
       callback(token ? { token } : {}),
     );
   },
-  // WebSocket first; long polling when a proxy or a network blocks it
-  // (ADM-N11). The service accepts both.
+  // WebSocket first; long polling when a proxy or a network blocks it.
+  // The service accepts both.
   transports: ["websocket", "polling"],
   tryAllTransports: true,
 });
@@ -69,14 +69,13 @@ const openSocket: OpenSocket = (apiUrl, options) => io(apiUrl, options);
 /**
  * Opens the socket of the notifications of a user. A notification sent
  * while the socket was down never comes through it: the list is loaded
- * again on each reconnection, and the page is told while it is down
- * (ADM-N11).
+ * again on each reconnection, and the page is told while it is down.
  *
  * The service refuses a connection whose token is missing or expired by
  * disconnecting it, and socket.io then never connects again by itself.
  * After such a refusal, the token is forgotten and the socket connects
  * again with a new one, after 5 s, 10 s, 20 s, 40 s, then once a minute,
- * until a connection lasts (NOT-08). Returns the function that closes it.
+ * until a connection lasts. Returns the function that closes it.
  */
 export function connectNotificationSocket(
   apiUrl: string,

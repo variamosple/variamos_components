@@ -1,7 +1,7 @@
 /**
  * The event types a user can mute, by the template key the services send.
  * The security alerts of the administration are mandatory: the
- * notification service delivers them whatever is muted here (EV-99).
+ * notification service delivers them whatever is muted here.
  */
 export const MUTABLE_EVENT_TYPES = [
   { key: "review_assigned", label: "Review Assignments" },

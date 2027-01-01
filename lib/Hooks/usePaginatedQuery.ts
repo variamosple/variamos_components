@@ -62,7 +62,7 @@ export function usePaginatedQuery<Filter extends PagedModel, Response>({
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   // Only the answer of the last request is shown: a slow page 1 arriving
-  // after page 2 no longer replaces it (ADM-N13)
+  // after page 2 no longer replaces it
   const lastRequestRef = useRef(0);
 
   const loadData = useCallback(

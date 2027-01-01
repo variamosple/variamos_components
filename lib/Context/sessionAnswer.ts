@@ -6,10 +6,10 @@ import type { SessionUser } from "../Model";
  * Only the admin can say that the session is over: with 401 or 403 from the
  * guard of variamos-security, or with the code of its domain,
  * "UNAUTHORIZED_ACCESS" or "FORBIDDEN", that session-info sends with a 401
- * for an expired session or a closed account (TRV-79). Any other failure (no
+ * for an expired session or a closed account. Any other failure (no
  * network, a proxy error page, another error code, a 5xx while the admin
  * restarts) says nothing about the session: it is "unavailable", and the
- * signed-in user is kept (ADM-N09).
+ * signed-in user is kept.
  */
 export type SessionAnswer =
   | { kind: "signed-in"; user: SessionUser; redirect?: string }
