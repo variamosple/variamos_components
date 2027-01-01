@@ -1,7 +1,7 @@
 import type React from "react";
 import { Badge, Button } from "react-bootstrap";
 import { Bell } from "react-bootstrap-icons";
-import { useNotifications } from "../../Context/NotificationContext";
+import { useNotifications } from "../../Context/notificationContextValue";
 
 export interface NotificationBellProps {
   onClick?: () => void;

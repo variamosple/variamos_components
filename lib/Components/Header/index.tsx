@@ -1,9 +1,9 @@
-import { type FC, useId, useState } from "react";
+import { type FC, useId } from "react";
 import { Container, Nav, Navbar } from "react-bootstrap";
-import { useMenu, useRouter, useSession } from "../../Context";
-import { useHasNotifications } from "../../Context/NotificationContext";
-import { NotificationBell } from "../Notifications/NotificationBell";
-import { NotificationDrawer } from "../Notifications/NotificationDrawer";
+import { useMenu } from "../../Context/MenuContext";
+import { useNotificationHeaderSlot } from "../../Context/notificationHeaderSlot";
+import { useRouter } from "../../Context/RouterContext";
+import { useSession } from "../../Context/SessionContext";
 import { HeaderBrand } from "./HeaderBrand";
 import { HeaderOptions } from "./HeaderOptions";
 import { DEFAULT_MAIN_CONTENT_ID } from "./keyboardAccess";
@@ -44,8 +44,7 @@ export const Header: FC<HeaderProps> = ({
   const { navigate, basePath } = useRouter();
   const { isAuthenticated, isLoading } = useSession();
   // Without a NotificationProvider, the header has no bell
-  const hasNotifications = useHasNotifications();
-  const [showDrawer, setShowDrawer] = useState(false);
+  const NotificationHeaderSlot = useNotificationHeaderSlot();
   const menuId = useId();
 
   return (
@@ -64,17 +63,8 @@ export const Header: FC<HeaderProps> = ({
           <Nav
             className={`flex-row align-items-center ms-auto order-md-last ${styles.accountNav}`}
           >
-            {isAuthenticated && hasNotifications ? (
-              <>
-                <NotificationBell
-                  onClick={() => setShowDrawer(true)}
-                  className="me-2"
-                />
-                <NotificationDrawer
-                  show={showDrawer}
-                  onClose={() => setShowDrawer(false)}
-                />
-              </>
+            {isAuthenticated && NotificationHeaderSlot ? (
+              <NotificationHeaderSlot className="me-2" />
             ) : null}
             <HeaderOptions adminApiUrl={adminApiUrl} />
 

@@ -2,7 +2,7 @@ import type React from "react";
 import { useId, useState } from "react";
 import { Alert, Button, Card, Form, Spinner } from "react-bootstrap";
 import { type PageTexts, pageText } from "../../Common/pageText";
-import { useNotifications } from "../../Context/NotificationContext";
+import { useNotifications } from "../../Context/notificationContextValue";
 import {
   isEventMuted,
   MUTABLE_EVENT_TYPES,
