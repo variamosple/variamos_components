@@ -10,7 +10,7 @@ export const LOGOUT_FAILED =
 
 // cspell:disable -- texts in Spanish and French
 /** The question asked before signing out drops unsaved input. */
-export const SIGN_OUT_TEXTS = Object.freeze({
+const SIGN_OUT_TEXTS = Object.freeze({
   question: {
     en: "Sign out? What you typed on this page will be lost.",
     es: "¿Cerrar sesión? Lo que escribió en esta página se perderá.",

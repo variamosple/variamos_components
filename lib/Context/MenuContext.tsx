@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { isAllowedFor } from "../Common/isAllowedFor";
-import { useQuery } from "../Hooks";
+import { useQuery } from "../Hooks/useQuery";
 import type {
   Menu,
   MenuItem,

@@ -1,11 +1,8 @@
 /// <reference types="vitest/config" />
-import { extname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { glob } from "glob";
 import { defineConfig } from "vite";
 import dts from "vite-plugin-dts";
-import { libInjectCss } from "vite-plugin-lib-inject-css";
 
 const fromRoot = (path: string) =>
   fileURLToPath(new URL(path, import.meta.url));
@@ -14,9 +11,9 @@ const fromRoot = (path: string) =>
 export default defineConfig({
   plugins: [
     react(),
-    libInjectCss(),
     dts({
       tsconfigPath: fromRoot("tsconfig.lib.json"),
+      entryRoot: fromRoot("lib"),
       include: ["lib"],
       // Tests are not part of the published package
       exclude: ["lib/**/*.test.ts", "lib/**/*.test.tsx"],
@@ -24,14 +21,25 @@ export default defineConfig({
   ],
   build: {
     copyPublicDir: false,
+    // Consolidate component styles into dist/styles.css (imported explicitly via
+    // "@variamosple/variamos-components/styles.css") so JS entry points stay
+    // importable in Node ESM without a CSS loader.
+    cssCodeSplit: false,
     lib: {
-      entry: fromRoot("lib/main.ts"),
+      entry: {
+        index: fromRoot("lib/index.ts"),
+        session: fromRoot("lib/session.ts"),
+        notifications: fromRoot("lib/notifications.ts"),
+        layout: fromRoot("lib/layout.ts"),
+        ui: fromRoot("lib/ui.ts"),
+      },
       formats: ["es"],
+      cssFileName: "styles",
     },
     rollupOptions: {
       external: (id) => {
-        // The peer dependencies and socket.io-client, a dependency that the
-        // application installs: none of them is copied into the package
+        // Every peer dependency (including optional socket.io-client) stays
+        // external so applications control versions and avoid duplicate copies.
         const isPackage =
           /^(react|react-dom|react-bootstrap|react-bootstrap-icons|socket\.io-client)(\/.*)?$/.test(
             id,
@@ -42,24 +50,13 @@ export default defineConfig({
           );
         return isPackage || isNodeModule;
       },
-      input: Object.fromEntries(
-        // https://rollupjs.org/configuration-options/#input
-        glob
-          .sync("lib/**/*.{ts,tsx}", {
-            ignore: ["lib/**/*.d.ts", "lib/**/*.test.{ts,tsx}"],
-          })
-          .map((file) => [
-            // 1. The name of the entry point
-            // lib/nested/foo.js becomes nested/foo
-            relative("lib", file.slice(0, file.length - extname(file).length)),
-            // 2. The absolute path to the entry file
-            // lib/nested/foo.ts becomes /project/lib/nested/foo.ts
-            fileURLToPath(new URL(file, import.meta.url)),
-          ]),
-      ),
       output: {
-        assetFileNames: "assets/[name][extname]",
         entryFileNames: "[name].js",
+        chunkFileNames: "chunks/[name]-[hash].js",
+        assetFileNames: (assetInfo) =>
+          assetInfo.names?.some((name) => name.endsWith(".css"))
+            ? "styles.css"
+            : "assets/[name][extname]",
         globals: {
           react: "React",
           "react-dom": "ReactDOM",
@@ -80,7 +77,15 @@ export default defineConfig({
       provider: "v8",
       // Every file of the library, tested or not
       include: ["lib/**/*.{ts,tsx}"],
-      exclude: ["lib/**/*.d.ts", "lib/**/*.test.{ts,tsx}", "lib/**/index.ts"],
+      exclude: [
+        "lib/**/*.d.ts",
+        "lib/**/*.test.{ts,tsx}",
+        "lib/**/index.ts",
+        "lib/session.ts",
+        "lib/layout.ts",
+        "lib/ui.ts",
+        "lib/notifications.ts",
+      ],
       // A summary in the terminal: no report file to keep out of git
       reporter: ["text-summary"],
       // Just under the measure of 2026-11-23 (94.02 / 85.64 / 94.29 / 95.02).

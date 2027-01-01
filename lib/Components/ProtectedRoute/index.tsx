@@ -2,9 +2,10 @@ import type React from "react";
 import { type ReactNode, useEffect } from "react";
 
 import { isAllowedFor } from "../../Common/isAllowedFor";
-import { useRouter, useSession } from "../../Context";
+import { useRouter } from "../../Context/RouterContext";
+import { useSession } from "../../Context/SessionContext";
 
-interface ProtectedRouteProps {
+export interface ProtectedRouteProps {
   /** One of them is needed; none, or an empty list, asks nothing. */
   allowedPermissions?: string[];
   /** One of them is needed; none, or an empty list, asks nothing. */

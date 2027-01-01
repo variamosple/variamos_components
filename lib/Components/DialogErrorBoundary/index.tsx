@@ -18,7 +18,7 @@ interface DialogErrorBoundaryState {
 }
 
 /** What the global bug form opens with: where it happened and the error. */
-export const dialogErrorReport = (error: Error) => ({
+const dialogErrorReport = (error: Error) => ({
   title: "A window stopped because of an error",
   description: [
     `Page: ${window.location.hash || window.location.pathname}`,

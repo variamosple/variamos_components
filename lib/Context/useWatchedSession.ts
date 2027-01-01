@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Events } from "../Common";
+import { Events } from "../Common/Events";
 import { hasUnsavedInput, useHasUnsavedInput } from "../Hooks/unsavedInput";
 import type { ResponseModel, SessionInfoResponse, SessionUser } from "../Model";
 import type { SessionAnswer } from "./sessionAnswer";
@@ -108,7 +108,7 @@ function useSessionBroadcast({
 }
 
 /** How long a session token lasts when the application does not say. */
-export const DEFAULT_SESSION_LIFETIME_MS = 15 * 60_000;
+const DEFAULT_SESSION_LIFETIME_MS = 15 * 60_000;
 
 /** Holds the current session state and applies answers from the admin. */
 function useSessionState(lifetimeMs: number) {

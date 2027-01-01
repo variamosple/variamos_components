@@ -5,7 +5,7 @@ import type {
 } from "./notificationApi";
 
 /** The pages of one folder loaded so far. */
-export interface FolderList {
+interface FolderList {
   items: NotificationItem[];
   /** The last page loaded; 0 before the first one. */
   page: number;

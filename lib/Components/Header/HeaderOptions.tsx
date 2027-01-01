@@ -1,7 +1,9 @@
 import { type FC, useId, useMemo } from "react";
 import { NavDropdown } from "react-bootstrap";
 import { isAllowedFor } from "../../Common/isAllowedFor";
-import { useMenu, useRouter, useSession } from "../../Context";
+import { useMenu } from "../../Context/MenuContext";
+import { useRouter } from "../../Context/RouterContext";
+import { useSession } from "../../Context/SessionContext";
 import { mapToWebTarget } from "../../Model";
 import { DialogErrorBoundary } from "../DialogErrorBoundary";
 import { BugFormModal } from "./BugFormModal";

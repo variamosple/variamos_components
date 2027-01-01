@@ -5,7 +5,7 @@ import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 const DIALOGS = ":scope > .modal";
 
 /** The dialog on top of the page, or null when none is open. */
-export function topDialog(): HTMLElement | null {
+function topDialog(): HTMLElement | null {
   const dialogs = [...document.body.querySelectorAll<HTMLElement>(DIALOGS)];
   return dialogs.pop() ?? null;
 }
@@ -23,7 +23,7 @@ const noDialog = () => null;
  * focus inside it and hides the rest of the page from screen readers
  * (aria-modal): what must stay usable goes into it.
  */
-export const useTopDialog = (): HTMLElement | null =>
+const useTopDialog = (): HTMLElement | null =>
   useSyncExternalStore(subscribe, topDialog, noDialog);
 
 /**

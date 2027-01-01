@@ -6,13 +6,13 @@ import {
   useLayoutEffect,
 } from "react";
 
-import { Events } from "../Common";
+import { Events } from "../Common/Events";
 import { useDebouncedValue } from "../Hooks/useDebouncedValue";
 import type { ResponseModel } from "../Model";
 
 const EMPTY_ANALYTICS_CONTEXT = Object.freeze({});
 
-export const AnalyticsContext = createContext<unknown>(EMPTY_ANALYTICS_CONTEXT);
+const AnalyticsContext = createContext<unknown>(EMPTY_ANALYTICS_CONTEXT);
 
 export const PAGE_VISIT_EVENT = "page-visit";
 

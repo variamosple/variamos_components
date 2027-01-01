@@ -9,7 +9,7 @@ import {
   sessionInfoOf,
   userOf,
 } from "../../../test/renderWithContexts";
-import { useSession } from "../../Context";
+import { useSession } from "../../Context/SessionContext";
 import { useUnsavedInput } from "../../Hooks/unsavedInput";
 import { AuthWrapper, SERVER_UNREACHABLE_SIGNED_IN, SESSION_TEXTS } from ".";
 

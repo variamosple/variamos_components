@@ -1,7 +1,8 @@
 import { type FC, useMemo } from "react";
 import { Nav, NavDropdown } from "react-bootstrap";
 import { isAllowedFor } from "../../Common/isAllowedFor";
-import { useRouter, useSession } from "../../Context";
+import { useRouter } from "../../Context/RouterContext";
+import { useSession } from "../../Context/SessionContext";
 import { type MenuItem, mapToWebTarget } from "../../Model";
 
 export const MenuItemComponent: FC<MenuItem> = ({

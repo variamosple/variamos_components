@@ -12,14 +12,6 @@ export interface ConfirmationModalProps {
   cancelButtonVariant?: string;
 }
 
-export const confirmationModalDefaultProps: ConfirmationModalProps =
-  Object.freeze({
-    message: "",
-    show: false,
-    onCancel: () => undefined,
-    onConfirm: () => undefined,
-  });
-
 export default function ConfirmationModal({
   show,
   onCancel,

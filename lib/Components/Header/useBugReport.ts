@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Events } from "../../Common";
-import { useSession } from "../../Context";
+import { Events } from "../../Common/Events";
+import { useSession } from "../../Context/SessionContext";
 import { type BugReport, submitBugReport } from "./submitBugReport";
 
 /** What the global bug form opens with, the reporter still free to change. */
