@@ -1,6 +1,34 @@
 # Migration
 
-What an application changes when it updates the package. The changes of each version are listed in the README.
+What an application changes when it updates the package. The full public API reference is listed in [README.md](README.md).
+
+## Breaking changes: 0.18 to 1.0
+
+Version 1.0 locks down the public surface with explicit subpath exports, makes `socket.io-client` an optional peer dependency, and moves styles to an explicit CSS export. Review these points when upgrading:
+
+1. **Import library CSS explicitly**: automatic JS-injected CSS has been removed so JavaScript entry points load cleanly in Node ESM without a CSS loader. Add a single stylesheet import to your application entry point (e.g. `src/main.tsx` or `src/index.tsx`):
+
+   ```tsx
+   import "@variamosple/variamos-components/styles.css";
+   ```
+
+2. **Notifications moved to `@variamosple/variamos-components/notifications` + optional `socket.io-client`**:
+   - Applications that **do not** use notifications (such as PLE, Languages, and Laboratory) no longer install `socket.io-client` (nor `engine.io-client` / `ws`). Keep importing from `@variamosple/variamos-components` or from `@variamosple/variamos-components/session`, `/layout`, and `/ui`.
+   - Applications that **do** use notifications (such as Admin) must install `socket.io-client` (`^4.8.0`) as a direct dependency and import `NotificationProvider`, `useNotifications`, `NotificationBell`, `NotificationDrawer`, and `NotificationSettings` from `@variamosple/variamos-components/notifications`. `Header` continues to render the bell and drawer automatically whenever wrapped in `NotificationProvider`.
+
+3. **Deep `dist/*` imports removed**: `@variamosple/variamos-components/dist/*` is no longer exported. Replace any deep import (including test mocks using `dist/...`) with the root entry point or a subpath export (`/session`, `/layout`, `/ui`, `/notifications`).
+
+4. **`singInResponse` renamed to `SignInResponse`**: replace `import type { singInResponse }` with `import type { SignInResponse }` (exported from `@variamosple/variamos-components` and `@variamosple/variamos-components/session`).
+
+5. **`useQuery` removed from the public API; `usePaginatedQuery` / `PagedModel` deprecated**:
+   - `useQuery` is now internal to `MenuContextProvider` and no longer exported. Migrate data fetching to a dedicated query library such as `@tanstack/react-query`.
+   - `usePaginatedQuery` and `PagedModel` remain exported from `@variamosple/variamos-components` and `@variamosple/variamos-components/ui` in `1.x` as `@deprecated` to give consumers time to migrate.
+
+6. **Internal constants and helpers removed from public exports**: internal text tables, retry schedules, and helpers that previously leaked through `export *` (`SESSION_TEXTS`, `SERVER_UNREACHABLE_SIGNED_IN`, `SERVER_UNREACHABLE_FIRST_LOAD`, `DIALOG_ERROR_TEXTS`, `dialogErrorReport`, `EMPTY_TRASH_QUESTION`, `emptyTrashQuestionOf`, `LIVE_UPDATES_PAUSED`, `LOAD_FAILED`, `TRASH_RETENTION_NOTE`, `bellLabelOf`, `MENU_RETRY_DELAYS_MS`, `confirmationModalDefaultProps`, `filterOfPage`, `mapToWebTarget`, `pageLanguage`, `useHasNotifications`, `usePageVisibility`, `AnalyticsContext`) are no longer exported.
+
+7. **`ResponseModel.errorCode` widened to `number | string`**: `ResponseModel.errorCode` and `withError(errorCode, errorMessage)` now accept both numeric HTTP statuses and domain string error codes (such as `"UNAUTHORIZED_ACCESS"` and `"FORBIDDEN"`). Narrow `response.errorCode` with `typeof` if your code strictly requires a `number`.
+
+8. **Peer dependency widened for `react-bootstrap`**: `peerDependencies["react-bootstrap"]` is now `^2.8.0 || ^2.10.0`, removing peer conflicts for React 18 applications still on `react-bootstrap` 2.8.x.
 
 ## 0.17 to 0.18
 
