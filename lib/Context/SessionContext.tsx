@@ -2,8 +2,11 @@ import {
   createContext,
   type FC,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
+  useRef,
 } from "react";
 import { usePageVisibility } from "../Hooks/usePageVisibility";
 import type {
@@ -11,7 +14,7 @@ import type {
   ResponseModel,
   SessionInfoResponse,
   SessionUser,
-  singInResponse,
+  SignInResponse,
   UserRegistration,
 } from "../Model";
 import { ClearSessionContext } from "./clearSessionContext";
@@ -33,7 +36,7 @@ interface SessionContextType {
   /**
    * Nothing can be saved: the admin has not answered for longer than a
    * session token lasts, or it said that the session is over while a form
-   * holds unsaved input. The page and its input are kept (TRV-65).
+   * holds unsaved input. The page and its input are kept.
    */
   isReadOnly: boolean;
   /**
@@ -45,14 +48,14 @@ interface SessionContextType {
   /**
    * Another account was signed in on this browser (in another tab) while
    * the page shows the previous one: the page keeps it, read only, until it
-   * is reloaded; the same account signed in again goes on (CMP-02).
+   * is reloaded; the same account signed in again goes on.
    */
   isAccountChanged: boolean;
   /**
    * Checks the session now. Call it when a service refuses a request with
    * 401: an expired session is renewed, an ended one is said. Resolves to
    * true when the session is open for the account shown: the refused
-   * request can then be sent again, once (CMP-17).
+   * request can then be sent again, once.
    */
   checkSession: () => Promise<boolean>;
   /**
@@ -60,7 +63,7 @@ interface SessionContextType {
    * answer has `data.mfaRequired`, no session is open yet, and the code goes
    * to verifySecondFactor.
    */
-  signIn: (credentials: Credentials) => Promise<ResponseModel<singInResponse>>;
+  signIn: (credentials: Credentials) => Promise<ResponseModel<SignInResponse>>;
   /**
    * Sends the code of the second factor after signIn, then loads the
    * session as signIn does: no reload of the page is needed. With
@@ -69,15 +72,15 @@ interface SessionContextType {
   verifySecondFactor: (
     code: string,
     rememberDevice?: boolean,
-  ) => Promise<ResponseModel<singInResponse>>;
-  signInAsGuest: () => Promise<ResponseModel<singInResponse>>;
+  ) => Promise<ResponseModel<SignInResponse>>;
+  signInAsGuest: () => Promise<ResponseModel<SignInResponse>>;
   signUp: (
     registration: UserRegistration,
   ) => Promise<ResponseModel<unknown> | null>;
   /**
    * Signs out, and forgets the guest account kept by this browser.
    * Resolves to false when the admin could not close the session: the user
-   * stays signed in, the guest is kept, and the page can say so (ADM-N14).
+   * stays signed in, the guest is kept, and the page can say so.
    */
   logout: () => Promise<boolean>;
 }
@@ -92,21 +95,21 @@ export interface SessionProviderProps {
   requestLogout: () => Promise<ResponseModel<void>>;
   requestSignIn?: (
     request: Credentials,
-  ) => Promise<ResponseModel<singInResponse>>;
+  ) => Promise<ResponseModel<SignInResponse>>;
   /**
    * POST /auth/guest/sign-in of the admin. It receives the guest kept by
    * this browser and the secret the admin handed to it (`guestSecret` of
-   * the answer), both null for a new guest, and sends both (EV-146).
+   * the answer), both null for a new guest, and sends both.
    */
   requestSignInAsGuest?: (
     guestId?: string | null,
     guestSecret?: string | null,
-  ) => Promise<ResponseModel<singInResponse>>;
+  ) => Promise<ResponseModel<SignInResponse>>;
   /** POST /auth/sign-in/mfa of the admin, for verifySecondFactor. */
   requestSignInMfa?: (
     code: string,
     rememberDevice: boolean,
-  ) => Promise<ResponseModel<singInResponse>>;
+  ) => Promise<ResponseModel<SignInResponse>>;
   requestSignUp?: (
     request: UserRegistration,
   ) => Promise<ResponseModel<unknown>>;
@@ -117,6 +120,66 @@ export interface SessionProviderProps {
    */
   sessionLifetimeMs?: number;
   children: ReactNode;
+}
+
+interface SessionActionOptions {
+  loginUrl: string;
+  requestSignUp?: (
+    request: UserRegistration,
+  ) => Promise<ResponseModel<unknown>>;
+  requestLogout: () => Promise<ResponseModel<void>>;
+  clearSession: (options?: { broadcast?: boolean }) => void;
+  setIsLoading: (isLoading: boolean) => void;
+}
+
+function useSessionActions({
+  loginUrl,
+  requestSignUp,
+  requestLogout,
+  clearSession,
+  setIsLoading,
+}: SessionActionOptions) {
+  const requestSignUpRef = useRef(requestSignUp);
+  requestSignUpRef.current = requestSignUp;
+  const requestLogoutRef = useRef(requestLogout);
+  requestLogoutRef.current = requestLogout;
+
+  const signUp = useCallback(
+    (registration: UserRegistration) => {
+      if (!requestSignUpRef.current) {
+        throw new Error("requestSignUp is not defined.");
+      }
+      setIsLoading(true);
+      return requestSignUpRef
+        .current(registration)
+        .finally(() => setIsLoading(false));
+    },
+    [setIsLoading],
+  );
+
+  const logout = useCallback(
+    () =>
+      requestLogoutRef.current().then(
+        (response) => {
+          // 401/403 or domain auth error codes: the session was already over
+          if (
+            response?.errorCode &&
+            !SESSION_OVER_CODES.has(response.errorCode)
+          ) {
+            return false;
+          }
+          forgetStoredSessionToken();
+          forgetGuest();
+          clearSession({ broadcast: true });
+          publishNavigation(loginUrl);
+          return true;
+        },
+        () => false,
+      ),
+    [clearSession, loginUrl],
+  );
+
+  return { signUp, logout };
 }
 
 export const SessionProvider: FC<SessionProviderProps> = ({
@@ -131,10 +194,18 @@ export const SessionProvider: FC<SessionProviderProps> = ({
   children,
 }) => {
   const isPageActive = usePageVisibility();
-  // isServerUnreachable, isReadOnly, isSessionClosed, isAccountChanged and
-  // checkSession go to the page as they are
-  const { user, isLoading, setIsLoading, applySignIn, clearSession, ...state } =
-    useWatchedSession(getSessionInfo, isPageActive, sessionLifetimeMs);
+  const {
+    user,
+    isLoading,
+    setIsLoading,
+    isServerUnreachable,
+    isReadOnly,
+    isSessionClosed,
+    isAccountChanged,
+    applySignIn,
+    checkSession,
+    clearSession,
+  } = useWatchedSession(getSessionInfo, isPageActive, sessionLifetimeMs);
   const isAuthenticated = user !== null;
 
   // The session lives in the admin cookie: a token kept by an older
@@ -148,48 +219,50 @@ export const SessionProvider: FC<SessionProviderProps> = ({
     { applySignIn, setIsLoading },
   );
 
-  const signUp = (registration: UserRegistration) => {
-    if (!requestSignUp) {
-      throw new Error("requestSignUp is not defined.");
-    }
-    setIsLoading(true);
-    return requestSignUp(registration).finally(() => setIsLoading(false));
-  };
+  const { signUp, logout } = useSessionActions({
+    loginUrl,
+    requestSignUp,
+    requestLogout,
+    clearSession,
+    setIsLoading,
+  });
 
-  const logout = () =>
-    requestLogout().then(
-      (response) => {
-        // 401/403 or domain auth error codes: the session was already over
-        if (
-          response?.errorCode &&
-          !SESSION_OVER_CODES.has(response.errorCode)
-        ) {
-          return false;
-        }
-        forgetStoredSessionToken();
-        forgetGuest();
-        clearSession({ broadcast: true });
-        publishNavigation(loginUrl);
-        return true;
-      },
-      () => false,
-    );
+  const value = useMemo<SessionContextType>(
+    () => ({
+      user,
+      isAuthenticated,
+      isServerUnreachable,
+      isReadOnly,
+      isSessionClosed,
+      isAccountChanged,
+      checkSession,
+      logout,
+      signUp,
+      signIn,
+      verifySecondFactor,
+      signInAsGuest,
+      isLoading,
+    }),
+    [
+      user,
+      isAuthenticated,
+      isServerUnreachable,
+      isReadOnly,
+      isSessionClosed,
+      isAccountChanged,
+      checkSession,
+      logout,
+      signUp,
+      signIn,
+      verifySecondFactor,
+      signInAsGuest,
+      isLoading,
+    ],
+  );
 
   return (
     <ClearSessionContext.Provider value={clearSession}>
-      <SessionContext.Provider
-        value={{
-          user,
-          isAuthenticated,
-          ...state,
-          logout,
-          signUp,
-          signIn,
-          verifySecondFactor,
-          signInAsGuest,
-          isLoading,
-        }}
-      >
+      <SessionContext.Provider value={value}>
         {children}
       </SessionContext.Provider>
     </ClearSessionContext.Provider>

@@ -8,7 +8,7 @@ import {
   ResponseModel,
   type SessionInfoResponse,
   type SessionUser,
-  type singInResponse,
+  type SignInResponse,
 } from "../Model";
 import { RouterContext } from "./RouterContext";
 import { SessionProvider, useSession } from "./SessionContext";
@@ -135,7 +135,7 @@ const renderSession = (
         requestLogout={() => Promise.resolve(new ResponseModel<void>())}
         requestSignIn={() => {
           cookieAccount = ADA;
-          return Promise.resolve(new ResponseModel<singInResponse>());
+          return Promise.resolve(new ResponseModel<SignInResponse>());
         }}
       >
         {children}
@@ -143,7 +143,7 @@ const renderSession = (
     </RouterContext.Provider>,
   );
 
-describe("session checks (EV-155, lot 4)", () => {
+describe("session checks", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     cookieAccount = ADA;
@@ -160,7 +160,7 @@ describe("session checks (EV-155, lot 4)", () => {
     Reflect.deleteProperty(document, "hidden");
   });
 
-  it("asks the session once when the page opens (CMP-06)", async () => {
+  it("asks the session once when the page opens", async () => {
     renderSession(<SessionView />);
     await settle();
     expect(screen.getByText("shown: Ada Lovelace")).toBeInTheDocument();
@@ -171,7 +171,7 @@ describe("session checks (EV-155, lot 4)", () => {
     expect(sessionInfo).toHaveBeenCalledTimes(2);
   });
 
-  it("asks nothing again when the application gives a new getSessionInfo at each render (CMP-06)", async () => {
+  it("asks nothing again when the application gives a new getSessionInfo at each render", async () => {
     render(
       <RouterContext.Provider value={router}>
         <Application />
@@ -187,7 +187,7 @@ describe("session checks (EV-155, lot 4)", () => {
     expect(sessionInfo).toHaveBeenCalledOnce();
   });
 
-  it("keeps the page and its state mounted during a sign-in made on it (CMP-06)", async () => {
+  it("keeps the page and its state mounted during a sign-in made on it", async () => {
     cookieAccount = GRACE;
     renderSession(
       <AuthWrapper redirectPath="/login">
@@ -204,7 +204,7 @@ describe("session checks (EV-155, lot 4)", () => {
     expect(screen.getByRole("textbox", { name: "Note" })).toHaveValue("draft");
   });
 
-  it("ignores a check that answers after the sign out (CMP-07)", async () => {
+  it("ignores a check that answers after the sign out", async () => {
     let answerCheck: (answer: ResponseModel<SessionInfoResponse>) => void =
       () => undefined;
     const getSessionInfo = vi
@@ -236,7 +236,7 @@ describe("session checks (EV-155, lot 4)", () => {
     expect(screen.getByText("checked: false")).toBeInTheDocument();
   });
 
-  it("says whether the session is open for the account shown (CMP-17)", async () => {
+  it("says whether the session is open for the account shown", async () => {
     renderSession(<SessionView />);
     await settle();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -282,7 +282,7 @@ describe("session checks (EV-155, lot 4)", () => {
     expect(getSessionInfo).toHaveBeenCalledTimes(2);
   });
 
-  it("checks the session when a signed-out tab is shown again (CMP-17)", async () => {
+  it("checks the session when a signed-out tab is shown again", async () => {
     cookieAccount = null;
     renderSession(<SessionView />);
     await settle();
@@ -296,7 +296,7 @@ describe("session checks (EV-155, lot 4)", () => {
     expect(screen.getByText("shown: Ada Lovelace")).toBeInTheDocument();
   });
 
-  it("renews the token of a hidden tab before it ends (CMP-17)", async () => {
+  it("renews the token of a hidden tab before it ends", async () => {
     renderSession(<SessionView />);
     await settle();
     await showTab(true);

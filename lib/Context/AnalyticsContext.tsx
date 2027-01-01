@@ -10,7 +10,9 @@ import { Events } from "../Common";
 import { useDebouncedValue } from "../Hooks/useDebouncedValue";
 import type { ResponseModel } from "../Model";
 
-export const AnalyticsContext = createContext<unknown>({});
+const EMPTY_ANALYTICS_CONTEXT = Object.freeze({});
+
+export const AnalyticsContext = createContext<unknown>(EMPTY_ANALYTICS_CONTEXT);
 
 export const PAGE_VISIT_EVENT = "page-visit";
 
@@ -44,6 +46,8 @@ export const AnalyticsProvider: FC<AnalyticsProviderProps> = ({
   }, [pageId, onVisit]);
 
   return (
-    <AnalyticsContext.Provider value={{}}>{children}</AnalyticsContext.Provider>
+    <AnalyticsContext.Provider value={EMPTY_ANALYTICS_CONTEXT}>
+      {children}
+    </AnalyticsContext.Provider>
   );
 };

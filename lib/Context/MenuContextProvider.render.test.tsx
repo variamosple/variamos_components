@@ -44,6 +44,16 @@ const MENU: Menu = {
   ],
 };
 
+const MenuProbe = ({
+  onValue,
+}: {
+  onValue: (menu: ReturnType<typeof useMenu>) => void;
+}) => {
+  const menu = useMenu();
+  onValue(menu);
+  return <span>{menu.items.length}</span>;
+};
+
 const MenuView = () => {
   const { items, subMenu, options, isLoading } = useMenu();
   const titles = (entries?: { title: string }[]) =>
@@ -163,7 +173,7 @@ describe("MenuContextProvider", () => {
       expect(screen.getByText("items:")).toBeInTheDocument();
     });
 
-    it("asks the menu again when the admin answers again (CMP-08)", async () => {
+    it("asks the menu again when the admin answers again", async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       let isAdminUp = false;
       const getSessionInfo = () =>
@@ -198,5 +208,56 @@ describe("MenuContextProvider", () => {
       expect(await screen.findByText("items: Projects")).toBeInTheDocument();
       expect(requestMenu).toHaveBeenCalledTimes(5);
     });
+  });
+
+  it("keeps a stable context value reference across parent re-renders", async () => {
+    let latest: ReturnType<typeof useMenu> | undefined;
+    const capture = (menu: ReturnType<typeof useMenu>) => {
+      latest = menu;
+    };
+
+    const user = userOf({ permissions: ["users::query"] });
+    const router = routerOf({ basePath: "/admin/" });
+    const getSessionInfo = sessionInfoOf(user);
+    const requestLogout = vi.fn();
+
+    const renderTree = (tick: number) => (
+      <RouterContext.Provider value={router}>
+        <SessionProvider
+          loginUrl="/login"
+          getSessionInfo={getSessionInfo}
+          requestLogout={requestLogout}
+        >
+          <MenuContextProvider requestMenu={() => menuAnswer()}>
+            <div data-tick={tick}>
+              <MenuProbe onValue={capture} />
+            </div>
+          </MenuContextProvider>
+        </SessionProvider>
+      </RouterContext.Provider>
+    );
+
+    const { rerender } = render(renderTree(0));
+    await screen.findByText("2");
+    const settled = latest;
+    expect(settled).toBeDefined();
+
+    // Parent re-renders with a new inline requestMenu while menu state is unchanged
+    rerender(renderTree(1));
+    const afterRerender = latest;
+
+    expect(Object.is(settled, afterRerender)).toBe(true);
+  });
+
+  it("returns the default empty loading menu when useMenu is called outside a provider", () => {
+    let observed: ReturnType<typeof useMenu> | undefined;
+    render(
+      <MenuProbe
+        onValue={(menu) => {
+          observed = menu;
+        }}
+      />,
+    );
+    expect(observed).toEqual({ items: [], isLoading: true });
   });
 });
