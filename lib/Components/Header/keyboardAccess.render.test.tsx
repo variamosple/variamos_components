@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { HeaderBrand } from "./HeaderBrand";
 import { SkipLink } from "./SkipLink";
 
-/** What a keyboard and a screen reader find in the header (ADM-N15). */
+/** What a keyboard and a screen reader find in the header. */
 describe("header keyboard access", () => {
   it("renders the logo as a link to the home of the app", () => {
     const html = renderToStaticMarkup(

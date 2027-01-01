@@ -13,8 +13,7 @@ if (!npmCli) {
 
 const manifest = JSON.parse(readFileSync("package.json", "utf8"));
 
-// What a consumer reads before installing: the license and the sources
-// (CMP-12)
+// Ensure consumers can see the license and source repository metadata
 const undeclared = ["license", "repository"].filter(
   (field) => !manifest[field],
 );

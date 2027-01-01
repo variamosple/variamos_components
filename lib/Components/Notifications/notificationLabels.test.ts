@@ -5,7 +5,7 @@ import {
   emptyTrashQuestionOf,
 } from "./NotificationDrawer";
 
-describe("bellLabelOf (CMP-11)", () => {
+describe("bellLabelOf", () => {
   it("says the unread count that the badge shows", () => {
     expect(bellLabelOf(0)).toBe("Notifications");
     expect(bellLabelOf(3)).toBe("Notifications, 3 unread");
@@ -14,7 +14,7 @@ describe("bellLabelOf (CMP-11)", () => {
   });
 });
 
-describe("emptyTrashQuestionOf (CMP-03)", () => {
+describe("emptyTrashQuestionOf", () => {
   it("says how many notifications are deleted", () => {
     expect(emptyTrashQuestionOf(1)).toBe(
       "Delete the notification in the trash for good? This cannot be undone.",

@@ -31,12 +31,12 @@ export const HeaderOptions: FC<HeaderOptionsProps> = ({
 
   // The address given by the application. The library cannot read the
   // environment of the application: Vite replaced import.meta.env when the
-  // library was built, so that the fallback never worked (ADM-N12).
+  // library was built, so that the fallback never worked.
   const adminApiUrl = propAdminApiUrl || DEFAULT_ADMIN_API_URL;
 
   const bugReport = useBugReport(adminApiUrl);
   // The list of the admin, read when the form opens; the fixed list until
-  // then, and when it cannot be read (EV-41)
+  // then, and when it cannot be read
   const bugCategories = useBugCategories(adminApiUrl, bugReport.show);
 
   const menuOptions = useMemo(

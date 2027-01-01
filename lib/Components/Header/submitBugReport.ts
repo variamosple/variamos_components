@@ -53,7 +53,7 @@ export async function submitBugReport(
       body: formData,
       credentials: "include",
     });
-    // Before the body: a proxy answers 413 with a page of its own (CMP-13)
+    // Before the body: a proxy answers 413 with a page of its own
     if (response.status === 413) return ATTACHMENT_TOO_LARGE;
     const body = await bodyOf(response);
     if (body === undefined) {

@@ -49,7 +49,7 @@ function slowApi() {
 const shown = (result: { current: ReturnType<typeof useNotificationList> }) =>
   result.current.view.notifications.map((item) => item.id);
 
-describe("useNotificationList (CMP-04)", () => {
+describe("useNotificationList", () => {
   it("drops an answer that comes after a newer request of the folder", async () => {
     const { api, pending } = slowApi();
     const { result } = renderHook(() => useNotificationList(api));

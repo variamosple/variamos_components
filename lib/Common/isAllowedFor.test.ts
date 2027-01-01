@@ -38,7 +38,7 @@ describe("isAllowedFor", () => {
     expect(isAllowedFor({ allowedRoles: ["admin"] }, undefined)).toBe(false);
   });
 
-  it("asks nothing of an empty list next to a filled one, as variamos-security (CMP-10)", () => {
+  it("asks nothing of an empty list next to a filled one, as variamos-security", () => {
     expect(
       isAllowedFor(
         { allowedRoles: [], allowedPermissions: ["projects::query"] },

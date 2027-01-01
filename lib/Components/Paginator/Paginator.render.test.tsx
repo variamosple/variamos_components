@@ -52,7 +52,7 @@ describe("Paginator", () => {
   it.each([
     ["no result", 0],
     ["an unknown count", Number.NaN],
-  ])("locks the way forward with %s (CMP-09)", (_case, totalPages) => {
+  ])("locks the way forward with %s", (_case, totalPages) => {
     render(
       <Paginator
         currentPage={1}

@@ -94,7 +94,7 @@ const PAGE_SIZE = 10;
 
 /**
  * The inbox and the trash, each in its own list, the counts of the service,
- * and how to load them (CMP-03, CMP-04).
+ * and how to load them.
  */
 export function useNotificationList(api: NotificationApi | null) {
   const [state, dispatch] = useReducer(
@@ -102,7 +102,7 @@ export function useNotificationList(api: NotificationApi | null) {
     INITIAL_NOTIFICATION_LIST,
   );
   // The latest request of each folder and of the counts: an answer that
-  // comes after a newer request is dropped, as in useQuery (CMP-04)
+  // comes after a newer request is dropped, as in useQuery
   const requestsRef = useRef({ inbox: 0, trash: 0, counts: 0 });
   // The folder shown and its page size, loaded again after a reconnection
   const shownRef = useRef<[NotificationFolder, number]>(["inbox", PAGE_SIZE]);
@@ -170,7 +170,7 @@ export function useNotificationList(api: NotificationApi | null) {
 
   /**
    * After a reconnection: the counts and the inbox, which the bell shows,
-   * and the folder shown when it is the trash (CMP-04).
+   * and the folder shown when it is the trash.
    */
   const refresh = useCallback(async () => {
     const [shown, limit] = shownRef.current;

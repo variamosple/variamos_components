@@ -50,7 +50,7 @@ const namesOfReadme = () => {
   return [...names].sort((a, b) => a.localeCompare(b));
 };
 
-describe("the public API (CMP-05)", () => {
+describe("the public API", () => {
   it("finds the names of the README", () => {
     expect(namesOfReadme()).toEqual(
       expect.arrayContaining([

@@ -189,7 +189,7 @@ describe("createNotificationApi", () => {
   });
 });
 
-describe("a refused access token (CMP-18)", () => {
+describe("a refused access token", () => {
   const apiRenewing = (fetchImpl: typeof fetch) => {
     let token = 1;
     const onUnauthorized = vi.fn(() => {
@@ -304,7 +304,7 @@ describe("a refused access token (CMP-18)", () => {
   });
 });
 
-describe("counts (CMP-03)", () => {
+describe("counts", () => {
   it("reads the counts of the service", async () => {
     const fetchImpl = vi.fn(() => json({ unread: 25, inbox: 35, trash: 4 }));
 

@@ -117,7 +117,7 @@ describe("watchSession", () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it("waits for the next check after an answer that has just arrived (CMP-06)", async () => {
+  it("waits for the next check after an answer that has just arrived", async () => {
     const load = answersInOrder(signedIn);
     const stop = watchSession(load, vi.fn(), {
       last: { kind: "signed-in", at: Date.now() - 1_000 },
@@ -169,7 +169,7 @@ describe("watchSession", () => {
     stopDue();
   });
 
-  it("applies no outdated answer, and keeps its rhythm (CMP-07)", async () => {
+  it("applies no outdated answer, and keeps its rhythm", async () => {
     const load = vi
       .fn<() => Promise<SessionAnswer | undefined>>()
       .mockResolvedValueOnce(undefined)

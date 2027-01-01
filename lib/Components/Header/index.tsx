@@ -43,7 +43,7 @@ export const Header: FC<HeaderProps> = ({
   const { items } = useMenu();
   const { navigate, basePath } = useRouter();
   const { isAuthenticated, isLoading } = useSession();
-  // Without a NotificationProvider, the header has no bell (CMP-05)
+  // Without a NotificationProvider, the header has no bell
   const hasNotifications = useHasNotifications();
   const [showDrawer, setShowDrawer] = useState(false);
   const menuId = useId();

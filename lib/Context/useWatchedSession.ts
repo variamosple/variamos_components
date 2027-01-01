@@ -21,7 +21,7 @@ import {
   useSessionRequests,
 } from "./sessionChecks";
 
-/** A scheme other than http(s): "javascript:", "data:"… (FRS-23). */
+/** A scheme other than http(s): "javascript:", "data:"…. */
 const OTHER_SCHEME = /^(?!https?:)[a-z][a-z\d+.-]*:/i;
 
 /**

@@ -20,7 +20,7 @@ interface AuthWrapperProps {
 }
 
 // While nothing can be saved, no form of the page is sent: the request
-// would be refused, and the input is kept on the page instead (TRV-65).
+// would be refused, and the input is kept on the page instead.
 // Caught before React, on the way down, for the forms of dialogs too.
 const blockSubmit = (event: Event) => {
   event.preventDefault();
@@ -66,7 +66,7 @@ export const AuthWrapper: React.FC<AuthWrapperProps> = ({
   useEffect(() => () => clearTimeout(redirectTimerRef.current), []);
 
   // Sent to the sign-in page only when the admin says the session is over,
-  // never because the admin did not answer (ADM-N09)
+  // never because the admin did not answer
   useEffect(() => {
     if (
       !isLoading &&
@@ -85,7 +85,7 @@ export const AuthWrapper: React.FC<AuthWrapperProps> = ({
   ]);
 
   useEffect(() => {
-    // Removed from the address, never stored (EV-75)
+    // Removed from the address, never stored
     const address = addressWithoutToken(window.location.href);
     if (address) {
       window.history.replaceState({}, "", address);
@@ -132,7 +132,7 @@ export const AuthWrapper: React.FC<AuthWrapperProps> = ({
  * The banner stays at the top of the screen, above the page. While a dialog
  * is open, it goes into the dialog on top, first: the dialog keeps the focus
  * inside it and hides the rest of the page from screen readers, so that the
- * banner is reached from the keyboard and announced there (EV-96). Above
+ * banner is reached from the keyboard and announced there. Above
  * the content of the dialog too (the Bootstrap dialog is at 1055).
  */
 const BANNER_STYLE = Object.freeze({

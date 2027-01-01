@@ -3,7 +3,7 @@ export const GUEST_ID_KEY = "guestId";
 
 /**
  * Key of the secret the admin hands to a guest: with it only, the admin
- * signs the same guest in again (EV-146, SEC-14).
+ * signs the same guest in again.
  */
 export const GUEST_SECRET_KEY = "guestSecret";
 
@@ -19,7 +19,7 @@ export interface KeptGuest {
 /**
  * The last guest account of this browser, so that a guest finds their work
  * again; null when the storage is blocked (private window, policy) or
- * empty (ADM-N14).
+ * empty.
  */
 export function readGuest(
   storage: GuestStorage | undefined = globalThis.localStorage,
@@ -57,7 +57,7 @@ export function keepGuest(
 
 /**
  * Forgets the guest account of this browser, after a sign out: on a shared
- * computer, the next guest gets an account of their own (CMP-16).
+ * computer, the next guest gets an account of their own.
  */
 export function forgetGuest(
   storage: GuestStorage | undefined = globalThis.localStorage,

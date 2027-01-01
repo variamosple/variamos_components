@@ -122,7 +122,7 @@ describe("usePaginatedQuery", () => {
     ["no result", 0, 2, 0],
     ["no page size", 5, undefined, 1],
     ["a page size of 0", 5, 0, 1],
-  ])("counts the pages with %s (CMP-09)", async (_case, total, size, pages) => {
+  ])("counts the pages with %s", async (_case, total, size, pages) => {
     const { result } = renderHook(() =>
       usePaginatedQuery<PagedModel, string>({
         queryFunction: () => Promise.resolve(page([], total)),

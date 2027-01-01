@@ -27,7 +27,7 @@ export function useQuery<Filter, Response>({
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   // Only the answer of the last request is shown: an older one arriving
-  // later is ignored (ADM-N13)
+  // later is ignored
   const lastRequestRef = useRef(0);
 
   const loadData = useCallback(

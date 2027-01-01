@@ -68,8 +68,7 @@ export default defineConfig({
     },
   },
   test: {
-    // The components run in a browser: the tests render them in jsdom
-    // (ADM-N10)
+    // The components run in a browser, so tests render them in jsdom
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
     // Since Node 25, Node has its own localStorage, undefined without a
