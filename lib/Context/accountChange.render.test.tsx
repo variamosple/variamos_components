@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionInfoOf, userOf } from "../../test/renderWithContexts";
 import { AuthWrapper, SESSION_TEXTS } from "../Components/AuthWrapper";
 import { useUnsavedInput } from "../Hooks/unsavedInput";
-import { ResponseModel, type SessionUser, type singInResponse } from "../Model";
+import { ResponseModel, type SessionUser, type SignInResponse } from "../Model";
 import { NotificationProvider, useNotifications } from "./NotificationContext";
 import { RouterContext } from "./RouterContext";
 import { SessionProvider, useSession } from "./SessionContext";
@@ -60,7 +60,7 @@ const AccountView = () => {
 };
 
 const renderPage = (
-  requestSignIn?: () => Promise<ResponseModel<singInResponse>>,
+  requestSignIn?: () => Promise<ResponseModel<SignInResponse>>,
 ) =>
   render(
     <RouterContext.Provider value={router}>
@@ -79,7 +79,7 @@ const renderPage = (
 
 const ACCOUNT_CHANGED = SESSION_TEXTS.accountChanged.en;
 
-describe("another account signed in on the browser (CMP-02)", () => {
+describe("another account signed in on the browser", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     cookieAccount = ADA;
@@ -142,7 +142,7 @@ describe("another account signed in on the browser (CMP-02)", () => {
   it("takes the new account of a sign-in made on the page itself", async () => {
     const requestSignIn = vi.fn(() => {
       cookieAccount = GRACE;
-      return Promise.resolve(new ResponseModel<singInResponse>());
+      return Promise.resolve(new ResponseModel<SignInResponse>());
     });
     renderPage(requestSignIn);
     await screen.findByText("shown: Ada Lovelace");
@@ -219,7 +219,7 @@ describe("cross-tab propagation via BroadcastChannel", () => {
           requestLogout={() => Promise.resolve(new ResponseModel<void>())}
           requestSignIn={() => {
             cookieAccount = GRACE;
-            return Promise.resolve(new ResponseModel<singInResponse>());
+            return Promise.resolve(new ResponseModel<SignInResponse>());
           }}
         >
           <TabView label="tab-b" />
@@ -261,7 +261,7 @@ describe("cross-tab propagation via BroadcastChannel", () => {
           }}
           requestSignIn={() => {
             cookieAccount = nextAccount;
-            return Promise.resolve(new ResponseModel<singInResponse>());
+            return Promise.resolve(new ResponseModel<SignInResponse>());
           }}
         >
           <TabView label="tab-b" />
@@ -377,7 +377,7 @@ const Inbox = () => {
   );
 };
 
-describe("the notification token follows the account (CMP-01)", () => {
+describe("the notification token follows the account", () => {
   const ADMIN = "https://admin.example.test/";
   const SERVICE = "https://notifications.example.test";
   // What the service received: the bearer of each call
@@ -421,7 +421,7 @@ describe("the notification token follows the account (CMP-01)", () => {
         requestLogout={vi.fn()}
         requestSignIn={() => {
           cookieAccount = GRACE;
-          return Promise.resolve(new ResponseModel<singInResponse>());
+          return Promise.resolve(new ResponseModel<SignInResponse>());
         }}
       >
         <NotificationProvider apiUrl={SERVICE} adminApiUrl={ADMIN}>

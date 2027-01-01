@@ -4,7 +4,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sessionInfoOf, userOf } from "../../test/renderWithContexts";
 import { Events } from "../Common";
-import { ResponseModel, type singInResponse } from "../Model";
+import { ResponseModel, type SignInResponse } from "../Model";
 import { SessionProvider, useSession } from "./SessionContext";
 
 const SessionView = () => {
@@ -36,7 +36,17 @@ const SessionView = () => {
   );
 };
 
-const signInAnswer = () => Promise.resolve(new ResponseModel<singInResponse>());
+const SessionProbe = ({
+  onValue,
+}: {
+  onValue: (session: ReturnType<typeof useSession>) => void;
+}) => {
+  const session = useSession();
+  onValue(session);
+  return <span>{session.user?.name ?? "nobody"}</span>;
+};
+
+const signInAnswer = () => Promise.resolve(new ResponseModel<SignInResponse>());
 
 describe("SessionProvider", () => {
   afterEach(() => {
@@ -223,7 +233,7 @@ describe("SessionProvider", () => {
     const requestSignInAsGuest = vi.fn(
       (_id?: string | null, _secret?: string | null) =>
         Promise.resolve(
-          new ResponseModel<singInResponse>().withData({
+          new ResponseModel<SignInResponse>().withData({
             id: "guest-7",
             redirect: "",
             guestSecret: "secret-7",
@@ -266,7 +276,7 @@ describe("SessionProvider", () => {
   it("asks a new guest when the browser kept none", async () => {
     const requestSignInAsGuest = vi.fn(() =>
       Promise.resolve(
-        new ResponseModel<singInResponse>().withData({
+        new ResponseModel<SignInResponse>().withData({
           id: "guest-8",
           redirect: "",
           guestSecret: "secret-8",
@@ -301,7 +311,7 @@ describe("SessionProvider", () => {
     localStorage.setItem("guestSecret", "secret-7");
     const requestSignInAsGuest = vi.fn(() =>
       Promise.resolve(
-        new ResponseModel<singInResponse>(undefined, 429, "Too many"),
+        new ResponseModel<SignInResponse>(undefined, 429, "Too many"),
       ),
     );
     render(
@@ -326,7 +336,7 @@ describe("SessionProvider", () => {
     expect(localStorage.getItem("guestSecret")).toBe("secret-7");
   });
 
-  it("forgets the guest of the browser on sign out (CMP-16)", async () => {
+  it("forgets the guest of the browser on sign out", async () => {
     localStorage.setItem("guestId", "guest-7");
     localStorage.setItem("guestSecret", "secret-7");
     render(
@@ -368,5 +378,46 @@ describe("SessionProvider", () => {
     expect(await screen.findByText("sign out: false")).toBeInTheDocument();
     expect(localStorage.getItem("guestId")).toBe("guest-7");
     expect(localStorage.getItem("guestSecret")).toBe("secret-7");
+  });
+
+  it("keeps a stable context value reference across parent re-renders", async () => {
+    let latest: ReturnType<typeof useSession> | undefined;
+    const capture = (session: ReturnType<typeof useSession>) => {
+      latest = session;
+    };
+
+    const user = userOf({ id: "u-1", name: "Ada" });
+    const renderTree = (tick: number) => (
+      <SessionProvider
+        loginUrl="/login"
+        getSessionInfo={() => sessionInfoOf(user)()}
+        requestLogout={() => Promise.resolve(new ResponseModel<void>())}
+        requestSignIn={() => signInAnswer()}
+        requestSignInAsGuest={() => signInAnswer()}
+        requestSignInMfa={() => signInAnswer()}
+        requestSignUp={() => Promise.resolve(new ResponseModel<unknown>())}
+      >
+        <div data-tick={tick}>
+          <SessionProbe onValue={capture} />
+        </div>
+      </SessionProvider>
+    );
+
+    const { rerender } = render(renderTree(0));
+    await screen.findByText("Ada");
+    const settled = latest;
+    expect(settled).toBeDefined();
+
+    // Parent re-renders with new inline callback props while session state is unchanged
+    rerender(renderTree(1));
+    const afterRerender = latest;
+
+    expect(Object.is(settled, afterRerender)).toBe(true);
+    expect(settled?.signIn).toBe(afterRerender?.signIn);
+    expect(settled?.verifySecondFactor).toBe(afterRerender?.verifySecondFactor);
+    expect(settled?.signInAsGuest).toBe(afterRerender?.signInAsGuest);
+    expect(settled?.signUp).toBe(afterRerender?.signUp);
+    expect(settled?.logout).toBe(afterRerender?.logout);
+    expect(settled?.checkSession).toBe(afterRerender?.checkSession);
   });
 });

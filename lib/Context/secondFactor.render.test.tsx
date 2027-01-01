@@ -4,14 +4,14 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { sessionInfoOf, userOf } from "../../test/renderWithContexts";
-import { ResponseModel, type singInResponse } from "../Model";
+import { ResponseModel, type SignInResponse } from "../Model";
 import { SessionProvider, useSession } from "./SessionContext";
 
 // The sign-in page of the admin: password first, then the code
 const SignInView = () => {
   const session = useSession();
   const [answer, setAnswer] = useState("none");
-  const show = (response: ResponseModel<singInResponse>) =>
+  const show = (response: ResponseModel<SignInResponse>) =>
     setAnswer(
       response.errorCode
         ? `error ${response.errorCode}`
@@ -45,7 +45,7 @@ const SignInView = () => {
 
 const codeExpected = () =>
   Promise.resolve(
-    new ResponseModel<singInResponse>().withData({
+    new ResponseModel<SignInResponse>().withData({
       redirect: "",
       mfaRequired: true,
       trustedDeviceDays: 14,
@@ -56,7 +56,7 @@ const setUp = (
   requestSignInMfa: (
     code: string,
     rememberDevice: boolean,
-  ) => Promise<ResponseModel<singInResponse>>,
+  ) => Promise<ResponseModel<SignInResponse>>,
 ) => {
   const user = userOf();
   let signedIn = false;
@@ -84,7 +84,7 @@ const setUp = (
 describe("SessionProvider, second factor", () => {
   it("gives back the answer that waits for the code, without loading a session", async () => {
     const { getSessionInfo } = setUp(() =>
-      Promise.resolve(new ResponseModel<singInResponse>()),
+      Promise.resolve(new ResponseModel<SignInResponse>()),
     );
     await screen.findByText("nobody");
     const checks = getSessionInfo.mock.calls.length;
@@ -99,7 +99,7 @@ describe("SessionProvider, second factor", () => {
   it("opens the session once the code is right", async () => {
     const { user, requestMfa } = setUp(() =>
       Promise.resolve(
-        new ResponseModel<singInResponse>().withData({ redirect: "/home" }),
+        new ResponseModel<SignInResponse>().withData({ redirect: "/home" }),
       ),
     );
     await userEvent.click(
@@ -117,7 +117,7 @@ describe("SessionProvider, second factor", () => {
   it("gives back a refused code without loading a session", async () => {
     const { getSessionInfo } = setUp(() =>
       Promise.resolve(
-        new ResponseModel<singInResponse>(undefined, 400, "Wrong code"),
+        new ResponseModel<SignInResponse>(undefined, 400, "Wrong code"),
       ),
     );
     await screen.findByText("nobody");
@@ -132,7 +132,7 @@ describe("SessionProvider, second factor", () => {
 
   it("does not remember the browser unless asked", async () => {
     const requestSignInMfa = vi.fn(() =>
-      Promise.resolve(new ResponseModel<singInResponse>(undefined, 400)),
+      Promise.resolve(new ResponseModel<SignInResponse>(undefined, 400)),
     );
     const wrapper = ({ children }: { children: ReactNode }) => (
       <SessionProvider

@@ -5,5 +5,5 @@ export * from "./ResponseModel";
 export * from "./Router";
 export * from "./SessionInfoResponse";
 export * from "./SessionUser";
-export * from "./SingInResponse";
+export * from "./SignInResponse";
 export * from "./UserRegistration";

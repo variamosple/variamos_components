@@ -33,10 +33,9 @@ export const MenuContext = createContext<MenuContext>({
 });
 
 /**
- * Waits before asking the menu again after a failure: the menu stayed empty
- * until the page was reloaded (ADM-N13). Three tries more, then the page
- * keeps no menu until the admin answers again or another account signs in
- * (CMP-08).
+ * Waits before asking the menu again after a failure so the menu does not stay
+ * empty until a full reload. After three retries, no further attempts are made
+ * until the admin service answers again or another account signs in.
  */
 export const MENU_RETRY_DELAYS_MS = [2_000, 5_000, 15_000];
 
@@ -120,7 +119,7 @@ export const MenuContextProvider: FC<MenuContextProviderProps> = ({
   }, [round, failures]);
 
   // The admin answers again, or another account signs in: a menu that
-  // could not be read is asked again, in a new round of tries (CMP-08)
+  // could not be read is asked again, in a new round of tries
   const userId = user?.id;
   const seenRef = useRef({ isServerUnreachable, userId });
   useEffect(() => {
@@ -132,19 +131,12 @@ export const MenuContextProvider: FC<MenuContextProviderProps> = ({
     }
   }, [isServerUnreachable, userId]);
 
-  return (
-    <MenuContext.Provider
-      value={{ items: menuItems, subMenu, options: options, isLoading }}
-    >
-      {children}
-    </MenuContext.Provider>
+  const value = useMemo<MenuContext>(
+    () => ({ items: menuItems, subMenu, options, isLoading }),
+    [menuItems, subMenu, options, isLoading],
   );
+
+  return <MenuContext.Provider value={value}>{children}</MenuContext.Provider>;
 };
 
-export const useMenu = () => {
-  const context = useContext(MenuContext);
-  if (context === undefined) {
-    throw new Error("useSession must be used within a SessionProvider");
-  }
-  return context;
-};
+export const useMenu = (): MenuContext => useContext(MenuContext);
